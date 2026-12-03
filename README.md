@@ -1,6 +1,6 @@
 # 도와드림 프론트엔드
 
-노원구 어르신용 병원 찾기 웹앱 「도와드림」의 화면입니다. React + Vite + TypeScript로 만들고 Vercel에 배포합니다.
+노원구 어르신용 병원 찾기 웹앱 「도와드림」의 화면입니다. React + Vite + TypeScript로 만들고 Cloudflare Pages에 배포합니다(https://stdiodh.cloud).
 화면은 **최종 디자인 시안(v10, 피그마와 같은 18장)을 그대로** 옮겼습니다.
 
 ## 실행
@@ -53,7 +53,8 @@ src/
 | `/hospitals/:id` | 08 병원 정보, 09 전화 연결, 10 길찾기 | 길찾기는 카카오맵으로 넘김 |
 | `/emergency` | 11 119 안내, 12 연락 안내(시연) | |
 | `/my` | 13 내 정보, 15 로그인 후 | |
-| `/login` | 14 로그인 | 데모 로그인 = 브라우저 저장 |
+| `/login` | 14 로그인 | 구글·카카오·네이버 로그인 (서버에 키가 있는 회사 버튼만 표시) |
+| `/login/callback` | | 로그인 후 토큰 받기 (주소 `#token=`) |
 | `/document`, `/help` | 16, 17 | 시안대로 "준비 중" |
 
 시안과 다르게 한 곳:
@@ -68,8 +69,8 @@ src/
 2. 같은 클래스(`btn btn-pink`, `h-card`, `wait`…)를 쓰고, 색은 `var(--pink)` 같은 변수만 씁니다.
 3. 새 아이콘이 필요하면 `public/icons.svg`에 `<symbol id="...">`를 추가합니다.
 
-## Vercel 배포
+## 배포 (Cloudflare Pages)
 
-1. Vercel에서 이 저장소를 Import (Framework: Vite, 자동 인식)
-2. Environment Variables에 `VITE_API_BASE_URL` = 백엔드(Render) 주소
-3. main에 push하면 자동 배포. `vercel.json`은 `/hospitals/1` 같은 주소로 바로 들어와도 화면이 뜨게 해 줍니다.
+- 이 저장소를 Cloudflare Pages에 Git으로 연결했습니다. 빌드 명령 `npm run build`, 출력 폴더 `dist`.
+- 환경변수 `VITE_API_BASE_URL` = `https://api.stdiodh.cloud` (맥미니 백엔드)
+- main에 push하면 자동 배포됩니다. `404.html`이 없으면 Pages가 모든 주소에 `index.html`을 주므로 `/hospitals/1` 같은 주소로 바로 들어와도 화면이 뜹니다.
