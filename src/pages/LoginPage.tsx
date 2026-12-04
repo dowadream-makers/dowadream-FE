@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { fetchProviders, loginStartUrl } from '../api/auth'
+import { errorMessage } from '../api/client'
+import { fetchProviders, loginStartUrl, loginWithId } from '../api/auth'
+import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { AppBar, Screen } from '../components/Screen'
+import { rememberLoginReturn, useFinishLogin } from '../lib/finishLogin'
 import type { LoginProvider } from '../lib/storage'
-
-/** 로그인 끝나고 돌아갈 화면 (회사 로그인 화면을 다녀오는 동안 기억) */
-export const LOGIN_RETURN_KEY = 'dowadream.loginReturn'
 
 const BUTTONS: { provider: LoginProvider; label: string; className: string; logo: ReactNode }[] = [
   {
@@ -45,53 +45,101 @@ const BUTTONS: { provider: LoginProvider; label: string; className: string; logo
   },
 ]
 
-/** 14 로그인: 카카오·네이버·구글 중 하나로 바로 가입·로그인 */
+/**
+ * 14 로그인: 위에 아이디·비밀번호, 그 아래 아이디 찾기 · 비밀번호 찾기 · 회원가입,
+ * 그 아래 간편 로그인(카카오·네이버·구글 중 서버에 키가 있는 것만), 맨 아래 로그인 없이 쓰기
+ */
 export default function LoginPage() {
-  const from = (useLocation().state as { from?: string } | null)?.from
+  const state = useLocation().state as { from?: string; loginId?: string } | null
   const providers = useQuery({ queryKey: ['auth-providers'], queryFn: fetchProviders, staleTime: 10 * 60_000 })
   const shown = BUTTONS.filter((b) => providers.data?.includes(b.provider))
+  const finishLogin = useFinishLogin()
+  const [loginId, setLoginId] = useState(state?.loginId ?? '')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  const start = (provider: LoginProvider) => {
-    try {
-      sessionStorage.setItem(LOGIN_RETURN_KEY, from ?? '/my')
-    } catch {
-      // 저장하지 못하면 내 정보 화면으로 돌아감
+  // 회원가입·찾기 화면을 다녀와도 로그인 뒤 원래 화면으로 돌아가게 (찾기에서 돌아온 경우엔 그대로 둠)
+  useEffect(() => {
+    if (state?.loginId === undefined) rememberLoginReturn(state?.from)
+  }, [state])
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!loginId.trim() || !password) {
+      setError('아이디와 비밀번호를 넣어 주세요.')
+      return
     }
-    window.location.href = loginStartUrl(provider)
+    setBusy(true)
+    setError(null)
+    try {
+      const { token } = await loginWithId(loginId.trim(), password)
+      await finishLogin(token)
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
   }
 
   return (
     <Screen>
       <AppBar title="로그인" back />
       <div className="content" style={{ display: 'flex', flexDirection: 'column' }}>
-        <div style={{ textAlign: 'center', margin: '30px 0 24px' }}>
-          <Icon name="logo" size={88} height={80} />
-          <h2 style={{ fontSize: 27, fontWeight: 900, marginTop: 14, lineHeight: 1.35 }}>
+        <div style={{ textAlign: 'center', margin: '18px 0 6px' }}>
+          <Icon name="logo" size={64} height={58} />
+          <h2 style={{ fontSize: 24, fontWeight: 900, marginTop: 10, lineHeight: 1.35 }}>
             로그인하지 않아도
             <br />
             병원을 찾을 수 있어요
           </h2>
-          <p className="muted" style={{ fontSize: 17, marginTop: 8, fontWeight: 600 }}>
+          <p className="muted" style={{ fontSize: 17, marginTop: 6, fontWeight: 600 }}>
             관심 병원을 저장할 때만 로그인해 주세요.
           </p>
         </div>
-        <div className="tip">
-          <Icon name="shield" style={{ flex: 'none' }} />
-          <span>쓰던 계정으로 바로 시작해요. 이름·전화번호는 저장하지 않아요.</span>
-        </div>
-        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12, paddingTop: 24 }}>
-          {shown.map((b) => (
-            <button key={b.provider} className={b.className} onClick={() => start(b.provider)}>
-              {b.logo}
-              {b.label}
-            </button>
-          ))}
-          {providers.isPending && <div className="state">불러오는 중…</div>}
-          {!providers.isPending && shown.length === 0 && <div className="state">로그인을 준비하고 있어요.</div>}
-          <Link to="/hospitals" className="btn btn-ghost">
-            로그인 없이 병원 찾기 ›
+
+        <form onSubmit={submit} noValidate>
+          <FormField label="아이디" value={loginId} onChange={setLoginId} autoComplete="username" autoCapitalize="none" placeholder="아이디" />
+          <FormField
+            label="비밀번호"
+            type="password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="current-password"
+            placeholder="비밀번호"
+          />
+          {error && <div className="form-err" role="alert">{error}</div>}
+          <button type="submit" className="btn btn-pink" style={{ marginTop: 18 }} disabled={busy}>
+            {busy ? '로그인하는 중…' : '로그인'}
+          </button>
+        </form>
+
+        <nav className="link-row" aria-label="계정 찾기와 회원가입">
+          <Link to="/find-id">아이디 찾기</Link>
+          <span className="sep" aria-hidden />
+          <Link to="/find-password">비밀번호 찾기</Link>
+          <span className="sep" aria-hidden />
+          <Link to="/signup" style={{ color: 'var(--pink-ink)' }}>
+            회원가입
           </Link>
-        </div>
+        </nav>
+
+        {shown.length > 0 && (
+          <>
+            <div className="divider">쓰던 계정으로 간편 로그인</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {shown.map((b) => (
+                <a key={b.provider} className={b.className} href={loginStartUrl(b.provider)}>
+                  {b.logo}
+                  {b.label}
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+
+        <Link to="/hospitals" className="btn btn-ghost" style={{ marginTop: 14 }}>
+          로그인 없이 병원 찾기 ›
+        </Link>
       </div>
     </Screen>
   )

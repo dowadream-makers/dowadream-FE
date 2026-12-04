@@ -6,7 +6,7 @@ import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
 import { useLogin, useRegion } from '../lib/storage'
 
-const PROVIDER_NAMES = { kakao: '카카오', naver: '네이버', google: '구글' } as const
+const PROVIDER_NAMES = { local: '아이디', kakao: '카카오', naver: '네이버', google: '구글' } as const
 
 /** 13 내 정보 · 15 내 정보(로그인 후) */
 export default function MyPage() {

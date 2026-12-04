@@ -181,3 +181,21 @@ button{cursor:pointer}
 .field textarea{flex:1;border:0;outline:0;background:transparent;font:inherit;color:var(--ink);font-size:17px;font-weight:600;resize:none;min-height:80px}
 button.row{width:100%;background:none;border:0;border-bottom:1px solid #F3EAEE;text-align:left}
 button.row:last-child{border-bottom:0}
+
+/* 로그인·회원가입·아이디/비밀번호 찾기 입력 */
+.form-item{margin-top:16px}
+.form-label{display:block;font-size:18px;font-weight:800;margin-bottom:8px;color:var(--ink)}
+.field:focus-within{border-color:var(--teal)}
+.field-err{border-color:var(--red)}
+.field-btn{flex:none;border:0;background:var(--teal-soft);color:var(--teal-ink);font-size:16px;font-weight:800;border-radius:12px;min-height:40px;padding:0 12px}
+.form-hint{margin-top:6px;font-size:15px;font-weight:600;color:var(--ink-2)}
+.form-err{margin-top:6px;font-size:16px;font-weight:700;color:var(--red)}
+.form-ok{margin-top:6px;font-size:16px;font-weight:700;color:var(--teal-ink)}
+.link-row{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:10px}
+.link-row a{font-size:17px;font-weight:700;color:var(--ink-2);padding:12px 10px;text-decoration:none}
+.link-row .sep{width:2px;height:16px;background:var(--line)}
+.divider{display:flex;align-items:center;gap:12px;color:var(--ink-2);font-size:16px;font-weight:700;margin:22px 0 12px}
+.divider::before,.divider::after{content:"";flex:1;height:2px;background:var(--line)}
+.steps{display:flex;gap:6px;margin:4px 0 6px}
+.steps span{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.steps span.on{background:var(--teal)}

@@ -50,9 +50,10 @@ export function useFavorites() {
 }
 
 export type LoginProvider = 'google' | 'kakao' | 'naver'
-export type LoginInfo = { token: string; nickname: string; provider: LoginProvider }
+/** local = 아이디·비밀번호 */
+export type LoginInfo = { token: string; nickname: string; provider: LoginProvider | 'local' }
 
-/** 소셜 로그인 상태. 서버가 준 회원 토큰(30일)과 별명만 브라우저에 둔다 */
+/** 로그인 상태. 서버가 준 회원 토큰(30일)과 별명만 브라우저에 둔다 */
 export function useLogin() {
   const [raw, set] = useStored(KEYS.login)
   let info: LoginInfo | null = null

@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { fetchMe } from '../api/auth'
+import { Link } from 'react-router'
 import Icon from '../components/Icon'
 import { AppBar, Screen } from '../components/Screen'
-import { useLogin, type LoginProvider } from '../lib/storage'
-import { LOGIN_RETURN_KEY } from './LoginPage'
+import { useFinishLogin } from '../lib/finishLogin'
 
 const ERRORS: Record<string, string> = {
   cancelled: '로그인을 취소했어요.',
@@ -14,8 +12,7 @@ const ERRORS: Record<string, string> = {
 
 /** 서버가 소셜 로그인 뒤 /login/callback#token=... 으로 보내 줌 */
 export default function LoginCallbackPage() {
-  const { login } = useLogin()
-  const navigate = useNavigate()
+  const finishLogin = useFinishLogin()
   const [hash] = useState(() => new URLSearchParams(window.location.hash.slice(1)))
   const token = hash.get('token')
   const [error, setError] = useState<string | null>(token ? null : (ERRORS[hash.get('error') ?? 'failed'] ?? ERRORS.failed))
@@ -26,20 +23,8 @@ export default function LoginCallbackPage() {
     window.history.replaceState(null, '', window.location.pathname)
     if (done.current || !token) return
     done.current = true
-    fetchMe(token)
-      .then((me) => {
-        login({ token, nickname: me.nickname, provider: me.provider.toLowerCase() as LoginProvider })
-        let to = '/my'
-        try {
-          to = sessionStorage.getItem(LOGIN_RETURN_KEY) ?? '/my'
-          sessionStorage.removeItem(LOGIN_RETURN_KEY)
-        } catch {
-          // 기본 화면으로
-        }
-        navigate(to, { replace: true })
-      })
-      .catch(() => setError(ERRORS.failed))
-  }, [token, login, navigate])
+    finishLogin(token).catch(() => setError(ERRORS.failed))
+  }, [token, finishLogin])
 
   return (
     <Screen>
