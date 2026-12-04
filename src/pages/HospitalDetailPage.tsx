@@ -99,7 +99,7 @@ export default function HospitalDetailPage() {
         </button>
       </div>
       {sheet === 'call' && <CallSheet hospital={h} symptom={symptom} onClose={() => setSheet(null)} />}
-      {sheet === 'route' && <RouteSheet hospital={h} onClose={() => setSheet(null)} />}
+      {sheet === 'route' && <RouteSheet hospital={h} from={coords.status === 'ok' ? coords : undefined} onClose={() => setSheet(null)} />}
     </Screen>
   )
 }

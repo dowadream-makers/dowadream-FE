@@ -95,7 +95,7 @@ export default function HospitalListPage() {
       </div>
       <TabBar />
       {call && <CallSheet hospital={call} symptom={symptom} onClose={() => setCall(null)} />}
-      {route && <RouteSheet hospital={route} onClose={() => setRoute(null)} />}
+      {route && <RouteSheet hospital={route} from={coords.status === 'ok' ? coords : undefined} onClose={() => setRoute(null)} />}
     </Screen>
   )
 }

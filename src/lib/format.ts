@@ -16,6 +16,18 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return `${Math.floor(min / 60)}시간 전`
 }
 
-export function kakaoRouteUrl(mode: 'walk' | 'traffic', name: string, lat: number, lng: number): string {
-  return `https://map.kakao.com/link/by/${mode}/${encodeURIComponent(name)},${lat},${lng}`
+/**
+ * 카카오맵 길찾기 링크. /link/by/는 첫 지점을 출발지로 읽으므로 내 위치를 앞에 둔다.
+ * 내 위치를 모르면 /link/to/(도착지만 지정, 출발지는 카카오맵에서 고름)로 연다.
+ */
+export function kakaoRouteUrl(
+  mode: 'walk' | 'traffic',
+  name: string,
+  lat: number,
+  lng: number,
+  from?: { lat: number; lng: number },
+): string {
+  const to = `${encodeURIComponent(name)},${lat},${lng}`
+  if (!from) return `https://map.kakao.com/link/to/${to}`
+  return `https://map.kakao.com/link/by/${mode}/${encodeURIComponent('내 위치')},${from.lat},${from.lng}/${to}`
 }

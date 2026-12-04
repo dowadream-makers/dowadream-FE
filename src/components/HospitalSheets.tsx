@@ -38,7 +38,7 @@ export function CallSheet({ hospital, symptom, onClose }: { hospital: Hospital; 
 }
 
 /** 10 길찾기 (카카오맵으로 넘김) */
-export function RouteSheet({ hospital, onClose }: { hospital: Hospital; onClose: () => void }) {
+export function RouteSheet({ hospital, from, onClose }: { hospital: Hospital; from?: { lat: number; lng: number }; onClose: () => void }) {
   const { name, lat, lng, distanceM } = hospital
   if (lat == null || lng == null) return null
   return (
@@ -54,12 +54,12 @@ export function RouteSheet({ hospital, onClose }: { hospital: Hospital; onClose:
           )}
         </div>
       </div>
-      <a className="btn btn-pink btn-main" style={{ minHeight: 72, fontSize: 21 }} href={kakaoRouteUrl('walk', name, lat, lng)} target="_blank" rel="noreferrer">
+      <a className="btn btn-pink btn-main" style={{ minHeight: 72, fontSize: 21 }} href={kakaoRouteUrl('walk', name, lat, lng, from)} target="_blank" rel="noreferrer">
         <Icon name="walk" size={30} />
         걸어서 가기
         {distanceM != null && <span style={{ marginLeft: 'auto', fontSize: 17, opacity: 0.9 }}>약 {walkMinutes(distanceM)}분</span>}
       </a>
-      <a className="btn btn-teal btn-main" style={{ minHeight: 72, fontSize: 21, marginTop: 12 }} href={kakaoRouteUrl('traffic', name, lat, lng)} target="_blank" rel="noreferrer">
+      <a className="btn btn-teal btn-main" style={{ minHeight: 72, fontSize: 21, marginTop: 12 }} href={kakaoRouteUrl('traffic', name, lat, lng, from)} target="_blank" rel="noreferrer">
         <Icon name="bus" size={30} />
         버스·지하철
       </a>
