@@ -75,6 +75,11 @@ export default function HospitalListPage() {
         ) : (
           <div style={{ height: 14 }} />
         )}
+        {!favTab && coords.status === 'default' && (
+          <p className="note" style={{ margin: '-4px 0 12px' }}>
+            내 위치를 받지 못해 노원구청 기준 거리로 보여요. 브라우저에서 위치 권한을 허용하면 내 주변 순서로 바뀌어요.
+          </p>
+        )}
 
         {favTab && fav.ids.length === 0 ? (
           <p className="state">병원 카드의 별을 누르면 여기에 모여요.</p>

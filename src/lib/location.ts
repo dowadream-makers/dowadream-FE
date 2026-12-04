@@ -8,20 +8,28 @@ export interface Coords {
 /** 위치를 못 받으면 노원구청 좌표를 씁니다 */
 export const DEFAULT_COORDS: Coords = { lat: 37.6543, lng: 127.0565 }
 
+/** 위치를 받았는지: 받는 중, 받음, 못 받아 기본 좌표를 씀 */
+export type LocationStatus = 'pending' | 'ok' | 'default'
+
 /** 사용자 위치를 한 번 받습니다. 서버에는 거리 계산용으로만 보내고 저장하지 않습니다. */
-export function useLocation(): Coords {
+export function useLocation(): Coords & { status: LocationStatus } {
   const [coords, setCoords] = useState<Coords>(DEFAULT_COORDS)
+  const [status, setStatus] = useState<LocationStatus>('geolocation' in navigator ? 'pending' : 'default')
 
   useEffect(() => {
     if (!('geolocation' in navigator)) return
     navigator.geolocation.getCurrentPosition(
-      (pos) => setCoords({ lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) }),
-      () => {}, // 거절·실패하면 기본 좌표 그대로
-      { maximumAge: 5 * 60_000, timeout: 10_000 },
+      (pos) => {
+        setCoords({ lat: round(pos.coords.latitude), lng: round(pos.coords.longitude) })
+        setStatus('ok')
+      },
+      () => setStatus('default'), // 거절·실패하면 기본 좌표 그대로
+      // 휴대폰은 GPS를 써야 기지국 추정(수백 m~수 km 오차)보다 정확함
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 15_000 },
     )
   }, [])
 
-  return coords
+  return { ...coords, status }
 }
 
 // 소수 4자리(약 10m)로 줄여 같은 위치에서 다시 요청하지 않게 함

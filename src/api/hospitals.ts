@@ -13,7 +13,7 @@ export interface HospitalFilter {
 
 export function useHospitals(filter: HospitalFilter, coords: Coords, enabled = true) {
   return useQuery({
-    queryKey: ['hospitals', filter, coords],
+    queryKey: ['hospitals', filter, coords.lat, coords.lng],
     queryFn: () =>
       getJson<Hospital[]>('/api/hospitals', {
         dept: filter.dept,
@@ -29,7 +29,7 @@ export function useHospitals(filter: HospitalFilter, coords: Coords, enabled = t
 
 export function useHospital(id: string, coords: Coords) {
   return useQuery({
-    queryKey: ['hospital', id, coords],
+    queryKey: ['hospital', id, coords.lat, coords.lng],
     queryFn: () => getJson<Hospital>(`/api/hospitals/${id}`, { lat: coords.lat, lng: coords.lng }),
     refetchInterval: REFRESH_MS,
   })
