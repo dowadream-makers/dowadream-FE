@@ -231,3 +231,21 @@ button.row:last-child{border-bottom:0}
 .admin-btn:disabled{opacity:.45}
 .admin-link{border:0;background:none;color:var(--teal-ink);font-weight:800;padding:6px 4px}
 .admin-danger{color:var(--red-ink)}
+
+/* 16 문서 쉽게 보기 */
+.doc-bar{height:12px;border-radius:6px;background:var(--blush);margin:16px 8px 0;overflow:hidden}
+.doc-bar i{display:block;height:100%;background:var(--pink);border-radius:6px;transition:width .3s}
+.doc-term{background:var(--blush);color:var(--pink-ink);font-weight:800;border-radius:4px;padding:0 2px}
+.doc-mean{color:var(--teal-ink);font-weight:700}
+.doc-text p{font-size:18px;line-height:1.7;margin:0 0 10px;word-break:keep-all}
+.doc-text p:last-child{margin-bottom:0}
+.doc-list{margin:10px 0 0;padding-left:24px;font-size:18px;line-height:1.6;font-weight:600;word-break:keep-all}
+.doc-list li+li{margin-top:8px}
+.doc-row{align-items:center}
+.doc-row b{font-size:19px}
+.doc-src{font-size:15px;color:var(--ink-2);margin-top:2px;word-break:keep-all}
+.doc-call{width:auto;flex:none;padding:0 16px;min-height:46px}
+.doc-fix summary{font-size:18px;font-weight:800;cursor:pointer}
+.doc-fix textarea{min-height:180px;font-size:16px;line-height:1.5}
+.doc-warn{background:var(--amber-soft);color:var(--amber-ink)}
+.doc-danger{background:var(--red-soft);color:var(--red-ink)}

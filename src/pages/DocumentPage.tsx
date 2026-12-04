@@ -1,48 +1,364 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { errorMessage } from '../api/client'
+import { explainDocument, useDocumentAi, type DocumentExplain } from '../api/documents'
 import Icon from '../components/Icon'
-import { SoonSheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
+import { analyze, dDay, formatDate, type Segment } from '../lib/easyDoc'
+import { readDocument } from '../lib/ocr'
 
-/** 16 문서 쉽게 보기 (준비 중) */
+type Step =
+  | { kind: 'start' }
+  | { kind: 'reading'; message: string; ratio?: number }
+  | { kind: 'result'; text: string; confidence: number }
+  | { kind: 'error'; message: string }
+
+/** 16 문서 쉽게 보기: 사진·PDF를 휴대폰 안에서 읽고 쉬운 말로 정리 */
 export default function DocumentPage() {
-  const [soon, setSoon] = useState(false)
+  const [step, setStep] = useState<Step>({ kind: 'start' })
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const pickRef = useRef<HTMLInputElement>(null)
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return
+    setStep({ kind: 'reading', message: '준비하고 있어요' })
+    try {
+      const r = await readDocument(file, (message, ratio) => setStep({ kind: 'reading', message, ratio }))
+      if (r.text.replace(/\s/g, '').length < 5) {
+        setStep({ kind: 'error', message: '글자를 찾지 못했어요. 문서가 화면에 가득 차게, 밝은 곳에서 다시 찍어 주세요.' })
+      } else {
+        setStep({ kind: 'result', text: r.text, confidence: r.confidence })
+      }
+    } catch {
+      setStep({ kind: 'error', message: '문서를 읽지 못했어요. 인터넷이 연결된 곳에서 다시 해 주세요. (처음 한 번은 글자 읽는 도구를 받아요)' })
+    }
+  }
+
+  const fileInputs = (
+    <>
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      <input ref={pickRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+    </>
+  )
+  const restart = () => {
+    if (cameraRef.current) cameraRef.current.value = ''
+    if (pickRef.current) pickRef.current.value = ''
+    setStep({ kind: 'start' })
+  }
+
   return (
     <Screen>
       <AppBar title="문서 쉽게 보기" back right={<FontButton />} />
-      <div className="content">
-        <div className="card" style={{ textAlign: 'center', padding: '26px 18px' }}>
-          <Icon name="doc-ill" size={96} />
-          <h2 style={{ fontSize: 25, fontWeight: 900, marginTop: 8, lineHeight: 1.35 }}>
-            어려운 안내문을
-            <br />
-            쉽게 풀어 드려요
-          </h2>
-          <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)', marginTop: 10 }}>
-            준비 중
-          </span>
+      {fileInputs}
+      {step.kind === 'start' && <StartView onCamera={() => cameraRef.current?.click()} onPick={() => pickRef.current?.click()} />}
+      {step.kind === 'reading' && (
+        <div className="content">
+          <div className="card" style={{ textAlign: 'center', padding: '30px 18px' }}>
+            <Icon name="doc-ill" size={80} />
+            <p style={{ fontSize: 21, fontWeight: 900, marginTop: 10 }}>{step.message}</p>
+            {step.ratio !== undefined && (
+              <div className="doc-bar" role="progressbar" aria-valuenow={Math.round(step.ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <i style={{ width: `${Math.round(step.ratio * 100)}%` }} />
+              </div>
+            )}
+            <p className="note" style={{ marginTop: 10 }}>보통 10~30초 걸려요. 화면을 끄지 말고 기다려 주세요.</p>
+          </div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 18 }}>
-          <button className="btn btn-pink btn-main" style={{ minHeight: 72, fontSize: 21 }} onClick={() => setSoon(true)}>
-            <Icon name="camera" size={30} />
-            카메라로 찍기
-            <Icon name="next" className="chev" />
+      )}
+      {step.kind === 'error' && (
+        <div className="content">
+          <div className="card" style={{ textAlign: 'center', padding: '26px 18px' }}>
+            <Icon name="s-warn" size={44} style={{ color: 'var(--amber)' }} />
+            <p style={{ fontSize: 19, fontWeight: 800, marginTop: 10, lineHeight: 1.5 }}>{step.message}</p>
+          </div>
+          <button className="btn btn-pink" style={{ marginTop: 16 }} onClick={restart}>
+            다시 하기
           </button>
-          <button className="btn btn-teal btn-main" style={{ minHeight: 72, fontSize: 21 }} onClick={() => setSoon(true)}>
-            <Icon name="gallery" size={30} />
-            사진·PDF 고르기
-            <Icon name="next" className="chev" />
-          </button>
         </div>
-        <div className="tip" style={{ marginTop: 16 }}>
-          <Icon name="shield" size={22} style={{ flex: 'none' }} />
-          <span>사진과 파일은 서버로 보내지 않아요.</span>
-        </div>
-      </div>
-      {soon && (
-        <SoonSheet title="문서 쉽게 보기" onClose={() => setSoon(false)}>
-          아직 사진으로 문서를 읽어 드릴 수 없어요.
-        </SoonSheet>
+      )}
+      {step.kind === 'result' && (
+        <ResultView
+          key={step.text}
+          text={step.text}
+          lowConfidence={step.confidence < 60}
+          onFix={(text) => setStep({ kind: 'result', text, confidence: 100 })}
+          onRestart={restart}
+        />
       )}
     </Screen>
+  )
+}
+
+function StartView({ onCamera, onPick }: { onCamera: () => void; onPick: () => void }) {
+  return (
+    <div className="content">
+      <div className="card" style={{ textAlign: 'center', padding: '26px 18px' }}>
+        <Icon name="doc-ill" size={96} />
+        <h2 style={{ fontSize: 25, fontWeight: 900, marginTop: 8, lineHeight: 1.35 }}>
+          어려운 안내문을
+          <br />
+          쉽게 풀어 드려요
+        </h2>
+        <p className="note" style={{ marginTop: 8 }}>
+          병원 안내문, 처방전, 고지서를
+          <br />
+          화면에 가득 차게 찍어 주세요.
+        </p>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 18 }}>
+        <button className="btn btn-pink btn-main" style={{ minHeight: 72, fontSize: 21 }} onClick={onCamera}>
+          <Icon name="camera" size={30} />
+          카메라로 찍기
+          <Icon name="next" className="chev" />
+        </button>
+        <button className="btn btn-teal btn-main" style={{ minHeight: 72, fontSize: 21 }} onClick={onPick}>
+          <Icon name="gallery" size={30} />
+          사진·PDF 고르기
+          <Icon name="next" className="chev" />
+        </button>
+      </div>
+      <div className="tip" style={{ marginTop: 16 }}>
+        <Icon name="shield" size={22} style={{ flex: 'none' }} />
+        <span>사진과 파일은 서버로 보내지 않아요. 휴대폰 안에서 읽어요.</span>
+      </div>
+    </div>
+  )
+}
+
+/** 어려운 말 뒤에 (쉬운 뜻)을 붙여 보여 줌 */
+function Glossed({ segs }: { segs: Segment[] }) {
+  return (
+    <>
+      {segs.map((g, i) =>
+        g.meaning ? (
+          <span key={i}>
+            <mark className="doc-term">{g.text}</mark>
+            <span className="doc-mean">({g.meaning})</span>
+          </span>
+        ) : (
+          <span key={i}>{g.text}</span>
+        ),
+      )}
+    </>
+  )
+}
+
+function useSpeech() {
+  const [speaking, setSpeaking] = useState(false)
+  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window
+  useEffect(() => () => void (supported && window.speechSynthesis.cancel()), [supported])
+  const toggle = (text: string) => {
+    if (!supported) return
+    if (speaking) {
+      window.speechSynthesis.cancel()
+      setSpeaking(false)
+      return
+    }
+    const u = new SpeechSynthesisUtterance(text)
+    u.lang = 'ko-KR'
+    u.rate = 0.9
+    const voice = window.speechSynthesis.getVoices().find((v) => v.lang.startsWith('ko'))
+    if (voice) u.voice = voice
+    u.onend = u.onerror = () => setSpeaking(false)
+    window.speechSynthesis.speak(u)
+    setSpeaking(true)
+  }
+  return { supported, speaking, toggle }
+}
+
+function ResultView({
+  text,
+  lowConfidence,
+  onFix,
+  onRestart,
+}: {
+  text: string
+  lowConfidence: boolean
+  onFix: (text: string) => void
+  onRestart: () => void
+}) {
+  const [today] = useState(() => new Date())
+  const doc = useMemo(() => analyze(text, today), [text, today])
+  const speech = useSpeech()
+  const [draft, setDraft] = useState(text)
+  const [ai, setAi] = useState<{ state: 'idle' | 'loading' } | { state: 'done'; data: DocumentExplain } | { state: 'error'; message: string }>({
+    state: 'idle',
+  })
+  const aiStatus = useDocumentAi()
+
+  const askAi = async () => {
+    setAi({ state: 'loading' })
+    try {
+      setAi({ state: 'done', data: await explainDocument(text.slice(0, 4000)) })
+    } catch (e) {
+      setAi({ state: 'error', message: errorMessage(e) })
+    }
+  }
+
+  const speakText =
+    ai.state === 'done' ? [ai.data.summary, ...ai.data.points].join('\n') : [doc.kind ? `${doc.kind.name} 같아요.` : '', doc.plain].join('\n')
+
+  return (
+    <>
+      <div className="content">
+        {lowConfidence && (
+          <div className="tip doc-warn" style={{ marginBottom: 12 }}>
+            <Icon name="s-warn" size={22} style={{ flex: 'none' }} />
+            <span>글자가 흐리게 찍혀 틀리게 읽었을 수 있어요. 밝은 곳에서 다시 찍으면 더 정확해요.</span>
+          </div>
+        )}
+
+        <div className="card">
+          {doc.kind ? (
+            <>
+              <span className="pill pill-blush">이런 문서 같아요</span>
+              <p style={{ fontSize: 23, fontWeight: 900, marginTop: 8 }}>{doc.kind.name}</p>
+              <p className="note" style={{ marginTop: 4 }}>{doc.kind.hint}</p>
+            </>
+          ) : (
+            <p style={{ fontSize: 20, fontWeight: 800 }}>문서를 읽었어요. 아래에 쉽게 정리했어요.</p>
+          )}
+          {speech.supported && (
+            <button className="btn btn-teal" style={{ marginTop: 14 }} onClick={() => speech.toggle(speakText)}>
+              <Icon name="speaker" size={28} />
+              {speech.speaking ? '그만 듣기' : '소리로 듣기'}
+            </button>
+          )}
+        </div>
+
+        {doc.risky && (
+          <div className="tip doc-danger" style={{ marginTop: 12 }}>
+            <Icon name="s-warn" size={22} style={{ flex: 'none' }} />
+            <span>돈을 보내라거나 번호를 알려 달라는 내용이 있어요. 보내기 전에 가족이나 보낸 곳에 전화로 꼭 확인하세요.</span>
+          </div>
+        )}
+
+        {aiStatus.data?.available && (
+          <div className="card" style={{ marginTop: 14 }}>
+            {ai.state === 'idle' && (
+              <button className="btn btn-tline" onClick={askAi}>
+                <Icon name="spark" size={24} />
+                AI로 더 쉽게 풀기
+              </button>
+            )}
+            {ai.state === 'idle' && <p className="note" style={{ marginTop: 8 }}>누르면 읽은 글자만 도와드림 서버로 보내요. 사진은 보내지 않고, 글자는 저장하지 않아요.</p>}
+            {ai.state === 'loading' && <p className="state" style={{ padding: '14px 0' }}>AI가 풀어 쓰고 있어요… (10~40초)</p>}
+            {ai.state === 'error' && (
+              <>
+                <p style={{ fontSize: 17, fontWeight: 700, color: 'var(--red-ink)' }}>{ai.message}</p>
+                <button className="btn btn-line btn-sm" style={{ marginTop: 10 }} onClick={askAi}>
+                  다시 시도
+                </button>
+              </>
+            )}
+            {ai.state === 'done' && (
+              <>
+                <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)' }}>
+                  AI 풀이 · 참고용
+                </span>
+                <p style={{ fontSize: 20, fontWeight: 900, marginTop: 8, lineHeight: 1.45 }}>{ai.data.summary}</p>
+                <ul className="doc-list">
+                  {ai.data.points.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+                {ai.data.unverifiedNumbers.length > 0 && (
+                  <p className="form-err">원문에서 찾지 못한 숫자가 있어요({ai.data.unverifiedNumbers.join(', ')}). 원래 문서와 꼭 비교해 보세요.</p>
+                )}
+                <p className="note" style={{ marginTop: 8 }}>AI가 틀릴 수 있어요. 날짜·돈·약은 원래 문서로 다시 확인하세요.</p>
+              </>
+            )}
+          </div>
+        )}
+
+        {(doc.dates.length > 0 || doc.money.length > 0 || doc.phones.length > 0) && (
+          <>
+            <div className="sec-h">꼭 확인할 것</div>
+            <div className="card" style={{ padding: '4px 18px' }}>
+              {doc.dates.map((d, i) => (
+                <div className="info-row doc-row" key={`d${i}`}>
+                  <Icon name="s-wait" size={24} style={{ flex: 'none', color: 'var(--pink)' }} />
+                  <div>
+                    <b>
+                      {formatDate(d.date)}
+                      {d.end && ` ~ ${formatDate(d.end)}`}
+                    </b>
+                    <span className="badge b-mid" style={{ marginLeft: 6 }}>
+                      {d.end ? `마감 ${dDay(d.end, today)}` : dDay(d.date, today)}
+                    </span>
+                    <p className="doc-src">{d.line}</p>
+                  </div>
+                </div>
+              ))}
+              {doc.money.map((m, i) => (
+                <div className="info-row doc-row" key={`m${i}`}>
+                  <Icon name="card-id" size={24} style={{ flex: 'none', color: 'var(--teal)' }} />
+                  <div>
+                    <b>{m.value}</b>
+                    <p className="doc-src">{m.line}</p>
+                  </div>
+                </div>
+              ))}
+              {doc.phones.map((p, i) => (
+                <div className="info-row doc-row" key={`p${i}`}>
+                  <Icon name="phone" size={24} style={{ flex: 'none', color: 'var(--teal)' }} />
+                  <div style={{ flex: 1 }}>
+                    <b>{p.value}</b>
+                    <p className="doc-src">{p.line}</p>
+                  </div>
+                  <a className="btn btn-teal btn-sm doc-call" href={`tel:${p.value.replace(/-/g, '')}`}>
+                    전화
+                  </a>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {doc.todos.length > 0 && (
+          <>
+            <div className="sec-h">해야 할 일</div>
+            <div className="card">
+              <ol className="doc-list">
+                {doc.todos.map((t, i) => (
+                  <li key={i}>
+                    <Glossed segs={t} />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </>
+        )}
+
+        <div className="sec-h">쉽게 풀어 쓴 글</div>
+        <div className="card doc-text">
+          {doc.sentences.map((s, i) => (
+            <p key={i}>
+              <Glossed segs={s} />
+            </p>
+          ))}
+        </div>
+
+        <details className="card doc-fix" style={{ marginTop: 14 }}>
+          <summary>읽은 글자 보기 · 고치기</summary>
+          <p className="note" style={{ margin: '8px 0' }}>틀리게 읽은 글자가 있으면 고친 뒤 다시 풀어 보세요.</p>
+          <div className="field area">
+            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={8} aria-label="읽은 글자" />
+          </div>
+          <button className="btn btn-line btn-sm" style={{ marginTop: 10 }} onClick={() => onFix(draft)} disabled={draft === text || !draft.trim()}>
+            고친 글자로 다시 풀기
+          </button>
+        </details>
+
+        <p className="note" style={{ marginTop: 14 }}>
+          기계가 글자를 읽어서 틀릴 수 있어요. 중요한 내용은 문서를 보낸 곳에 전화로 확인하세요.
+        </p>
+      </div>
+      <div className="bottom-bar">
+        <button className="btn btn-pink" onClick={onRestart}>
+          <Icon name="camera" size={26} />
+          다른 문서 보기
+        </button>
+      </div>
+    </>
   )
 }
