@@ -1,6 +1,6 @@
 import type { Hospital } from '../api/types'
 import type { MouseEvent } from 'react'
-import { formatDistance, kakaoRouteUrl, mobileOS, NAVER_MAP_APP_STORE, naverRouteUrl, walkMinutes } from '../lib/format'
+import { formatDistance, mobileOS, NAVER_MAP_APP_STORE, naverRouteUrl, naverWebRouteUrl, walkMinutes } from '../lib/format'
 import Icon from './Icon'
 import { Sheet } from './Overlay'
 
@@ -48,7 +48,7 @@ function openOnIOS(e: MouseEvent<HTMLAnchorElement>) {
   }, 1500)
 }
 
-/** 10 길찾기 (휴대폰은 네이버지도 앱, PC는 카카오맵 웹으로 넘김) */
+/** 10 길찾기 (휴대폰은 네이버지도 앱, PC는 네이버지도 웹으로 넘김) */
 export function RouteSheet({ hospital, from, onClose }: { hospital: Hospital; from?: { lat: number; lng: number }; onClose: () => void }) {
   const { name, lat, lng, distanceM } = hospital
   if (lat == null || lng == null) return null
@@ -56,7 +56,7 @@ export function RouteSheet({ hospital, from, onClose }: { hospital: Hospital; fr
   const link = (mode: 'walk' | 'traffic') =>
     os
       ? { href: naverRouteUrl(mode === 'walk' ? 'walk' : 'public', name, lat, lng, os), onClick: os === 'ios' ? openOnIOS : undefined }
-      : { href: kakaoRouteUrl(mode, name, lat, lng, from), target: '_blank', rel: 'noreferrer' }
+      : { href: naverWebRouteUrl(mode === 'walk' ? 'walk' : 'transit', name, lat, lng, from), target: '_blank', rel: 'noreferrer' }
   return (
     <Sheet title="어떻게 가실까요?" onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 16px' }}>
@@ -81,7 +81,7 @@ export function RouteSheet({ hospital, from, onClose }: { hospital: Hospital; fr
       </a>
       <p className="note" style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', marginTop: 14 }}>
         <Icon name="ext" size={16} />
-        {os ? '네이버지도 앱이 열려요' : '카카오맵이 열려요'}
+        {os ? '네이버지도 앱이 열려요' : '네이버지도가 열려요'}
       </p>
     </Sheet>
   )

@@ -20,22 +20,6 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return `${Math.floor(min / 60)}시간 전`
 }
 
-/**
- * 카카오맵 길찾기 링크. /link/by/는 첫 지점을 출발지로 읽으므로 내 위치를 앞에 둔다.
- * 내 위치를 모르면 /link/to/(도착지만 지정, 출발지는 카카오맵에서 고름)로 연다.
- */
-export function kakaoRouteUrl(
-  mode: 'walk' | 'traffic',
-  name: string,
-  lat: number,
-  lng: number,
-  from?: { lat: number; lng: number },
-): string {
-  const to = `${encodeURIComponent(name)},${lat},${lng}`
-  if (!from) return `https://map.kakao.com/link/to/${to}`
-  return `https://map.kakao.com/link/by/${mode}/${encodeURIComponent('내 위치')},${from.lat},${from.lng}/${to}`
-}
-
 /** 휴대폰 종류. 네이버지도 앱을 여는 방법이 다르다. */
 export function mobileOS(ua = navigator.userAgent): 'android' | 'ios' | null {
   if (/Android/i.test(ua)) return 'android'
@@ -53,6 +37,21 @@ export function naverRouteUrl(mode: 'walk' | 'public', name: string, lat: number
   const q = `dlat=${lat}&dlng=${lng}&dname=${encodeURIComponent(name)}&appname=${encodeURIComponent(location.origin)}`
   if (os === 'ios') return `nmap://route/${mode}?${q}`
   return `intent://route/${mode}?${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end`
+}
+
+/**
+ * PC용 네이버지도 웹 길찾기 링크. 공식 문서가 없는 형식이라 네이버가 주소 체계를 바꾸면 깨질 수 있다
+ * (12/4 사용자 PC에서 출발지·도착지가 찍히는 것 확인). 내 위치를 모르면 출발지는 '-'(비움).
+ */
+export function naverWebRouteUrl(
+  mode: 'walk' | 'transit',
+  name: string,
+  lat: number,
+  lng: number,
+  from?: { lat: number; lng: number },
+): string {
+  const start = from ? `${from.lng},${from.lat},${encodeURIComponent('내 위치')},,` : '-'
+  return `https://map.naver.com/p/directions/${start}/${lng},${lat},${encodeURIComponent(name)},,/-/${mode}`
 }
 
 export const NAVER_MAP_APP_STORE = 'https://apps.apple.com/kr/app/id311867728'
