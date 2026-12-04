@@ -72,5 +72,5 @@ src/
 ## 배포 (Firebase Hosting)
 
 - 설정 파일: `firebase.json`(출력 폴더 `dist`, 모든 주소를 `index.html`로 돌려서 `/hospitals/1`로 바로 들어와도 화면이 뜸), `.firebaserc`(Firebase 프로젝트 `dowadream-makers`).
-- 운영 빌드에는 `VITE_API_BASE_URL=https://dowadream-api.stdiodh.cloud`를 넣습니다.
+- main에 push하면 `.github/workflows/deploy.yml`이 `VITE_API_BASE_URL=https://dowadream-api.stdiodh.cloud`로 빌드해서 Firebase Hosting에 올립니다. 저장소 Secrets의 `FIREBASE_SERVICE_ACCOUNT`(서비스 계정 키 JSON)를 씁니다.
 - 서버의 `CORS_ALLOWED_ORIGINS`에 `https://dowadream-makers.web.app`이 들어 있어야 API를 부를 수 있습니다.
