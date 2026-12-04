@@ -254,3 +254,6 @@ button.row:last-child{border-bottom:0}
 @keyframes doc-spin{to{transform:rotate(360deg)}}
 @keyframes doc-run{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
 @media (prefers-reduced-motion:reduce){.doc-spin,.doc-bar-run{animation-duration:3s}}
+.doc-live{margin-top:14px;text-align:left;background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.doc-live-h{font-size:14px;font-weight:800;color:var(--teal-ink);margin-bottom:4px}
+.doc-live pre{margin:0;font:inherit;font-size:15px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;word-break:keep-all}

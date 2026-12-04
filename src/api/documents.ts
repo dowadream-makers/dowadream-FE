@@ -32,6 +32,65 @@ export function explainDocumentImage(imageBase64: string, token: string): Promis
   return post('/api/documents/explain-image', { image: imageBase64 }, token)
 }
 
+/**
+ * 사진 풀이를 나오는 대로 받기. onProgress로 AI가 지금까지 옮겨 적은 글자와 단계(읽는 중/요약 중)를 넘김.
+ * 서버가 아직 이 주소를 모르면(배포 전) 한 번에 받는 방식으로.
+ */
+export async function explainDocumentImageStream(
+  imageBase64: string,
+  token: string,
+  onProgress: (readText: string, summarizing: boolean) => void,
+): Promise<DocumentExplain> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/api/documents/explain-image/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ image: imageBase64 }),
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
+  }
+  if (res.status === 404 || res.status === 405) return explainDocumentImage(imageBase64, token)
+  if (!res.ok || !res.body) {
+    const body = (await res.json().catch(() => null)) as ApiErrorBody | null
+    throw new ApiError(res.status, body?.code ?? 'UNKNOWN', body?.message?.replace(/^\w+: /, '') ?? 'AI가 풀어 쓰지 못했어요.')
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buf = ''
+  let answer = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += value
+    let cut
+    while ((cut = buf.indexOf('\n\n')) >= 0) {
+      const line = buf.slice(0, cut).replace(/^data: ?/, '')
+      buf = buf.slice(cut + 2)
+      if (!line.trim()) continue
+      const ev = JSON.parse(line) as { delta?: string; result?: DocumentExplain; error?: { status: number; message: string } }
+      if (ev.result) return ev.result
+      if (ev.error) throw new ApiError(ev.error.status, 'STREAM', ev.error.message)
+      if (ev.delta) {
+        answer += ev.delta
+        onProgress(partialText(answer), answer.includes('"summary"'))
+      }
+    }
+  }
+  throw new ApiError(0, 'NETWORK', '연결이 끊겼어요. 다시 해 주세요.')
+}
+
+/** 아직 다 오지 않은 JSON에서 "text" 값만 꺼냄 (예: {"text":"어르신 건강\n반드시 → 어르신 건강⏎반드시) */
+function partialText(answer: string): string {
+  const m = answer.match(/"text"\s*:\s*"((?:[^"\\]|\\.)*)/)
+  if (!m) return ''
+  try {
+    return JSON.parse(`"${m[1].replace(/\\$/, '')}"`) as string
+  } catch {
+    return m[1].replace(/\\n/g, '\n')
+  }
+}
+
 async function post(path: string, body: unknown, token: string): Promise<DocumentExplain> {
   let res: Response
   try {

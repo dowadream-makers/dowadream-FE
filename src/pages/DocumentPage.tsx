@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { explainDocument, explainDocumentImage, useDocumentAi, type DocumentExplain } from '../api/documents'
+import { explainDocument, explainDocumentImageStream, useDocumentAi, type DocumentExplain } from '../api/documents'
 import Icon from '../components/Icon'
 import { Sheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
@@ -11,7 +11,7 @@ import { useLogin } from '../lib/storage'
 
 type Step =
   | { kind: 'start' }
-  | { kind: 'reading'; message: string; ratio?: number }
+  | { kind: 'reading'; message: string; ratio?: number; preview?: string }
   | { kind: 'result'; text: string; confidence: number; ai?: DocumentExplain; notice?: string }
   | { kind: 'error'; message: string; detail?: string }
 
@@ -27,9 +27,15 @@ export default function DocumentPage() {
 
   /** 사진은 맥미니 AI가 직접 읽음 (휴대폰 글자 인식보다 정확). 실패하면 휴대폰 안에서 읽기로 */
   const readWithAi = async (file: File): Promise<boolean> => {
-    setStep({ kind: 'reading', message: 'AI가 사진을 읽고 핵심만 추리고 있어요' })
+    setStep({ kind: 'reading', message: 'AI가 사진을 살펴보고 있어요', preview: '' })
     try {
-      const ai = await explainDocumentImage(await toJpegBase64(file), login.info?.token ?? '')
+      const ai = await explainDocumentImageStream(await toJpegBase64(file), login.info?.token ?? '', (readText, summarizing) =>
+        setStep({
+          kind: 'reading',
+          message: summarizing ? '다 읽었어요. 핵심만 추리고 있어요' : readText ? 'AI가 사진 속 글자를 읽고 있어요' : 'AI가 사진을 살펴보고 있어요',
+          preview: readText,
+        }),
+      )
       setStep({ kind: 'result', text: ai.text ?? '', confidence: 100, ai })
       return true
     } catch (e) {
@@ -93,7 +99,21 @@ export default function DocumentPage() {
       {step.kind === 'reading' && (
         <div className="content">
           <div className="card" style={{ textAlign: 'center', padding: '30px 18px' }}>
-            <Waiting message={step.message} ratio={step.ratio} hint="보통 10~30초 걸려요. 화면을 끄지 말고 기다려 주세요." />
+            <Waiting
+              message={step.message}
+              ratio={step.ratio}
+              hint={
+                step.preview !== undefined
+                  ? '보통 20~50초 걸려요. 글이 많은 문서일수록 더 걸려요. 화면을 끄지 말고 기다려 주세요.'
+                  : '보통 10~30초 걸려요. 화면을 끄지 말고 기다려 주세요.'
+              }
+            />
+            {step.preview && (
+              <div className="doc-live" aria-live="off">
+                <p className="doc-live-h">AI가 읽은 글자</p>
+                <pre>{step.preview.split('\n').slice(-8).join('\n')}</pre>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -280,7 +300,7 @@ function ResultView({
               </span>
             )}
           </div>
-          {ai.state === 'loading' && <Waiting message="AI가 핵심만 추리고 있어요" hint="보통 5~40초 걸려요. 다른 분이 쓰고 있으면 조금 더 걸려요." />}
+          {ai.state === 'loading' && <Waiting message="AI가 핵심만 추리고 있어요" hint="보통 10~20초 걸려요. 다른 분이 쓰고 있으면 조금 더 걸려요." />}
           {ai.state === 'done' && (
             <>
               <p style={{ fontSize: 20, fontWeight: 900, marginTop: 10, lineHeight: 1.45 }}>{ai.data.summary}</p>
