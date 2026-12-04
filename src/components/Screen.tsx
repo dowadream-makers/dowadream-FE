@@ -14,7 +14,7 @@ export function AppBar({ title, back, right }: { title?: string; back?: boolean;
   return (
     <header className="appbar">
       {title ? (
-        <button className="ab-title" style={{ border: 0, background: 'none' }} onClick={() => back && navigate(-1)} disabled={!back}>
+        <button className="ab-title" style={{ border: 0, background: 'none' }} onClick={() => back && goBack(navigate)} disabled={!back}>
           {back && <Icon name="back" size={26} />}
           {title}
         </button>
@@ -27,6 +27,25 @@ export function AppBar({ title, back, right }: { title?: string; back?: boolean;
       {right}
     </header>
   )
+}
+
+/** 불러오기 실패: 문구 + 다시 시도 */
+export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="state">
+      <p>{message}</p>
+      <button className="btn btn-line btn-sm" style={{ marginTop: 14 }} onClick={onRetry}>
+        다시 시도
+      </button>
+    </div>
+  )
+}
+
+/** 앱 안에서 온 화면이 없으면(카톡 링크로 바로 들어온 경우 등) 뒤로 대신 홈으로 */
+function goBack(navigate: ReturnType<typeof useNavigate>) {
+  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+  if (idx > 0) navigate(-1)
+  else navigate('/', { replace: true })
 }
 
 /** "Aa 글자 크게" 버튼. 켜면 화면 전체를 1.15배로 */

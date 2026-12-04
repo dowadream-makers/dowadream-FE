@@ -3,9 +3,13 @@ export function formatDistance(m: number): string {
   return m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`
 }
 
-/** 걷는 시간(분). 시속 4km(분당 약 67m) 기준 [추정] */
+/**
+ * 걷는 시간(분). 어르신 보행 속도 초당 0.85m(분당 51m) 기준.
+ * 출처: 한음 외, 「노인보호구역 보행자녹색시간 산정을 위한 보행속도 기준 개선」, 한국ITS학회논문지 19(4), 2020.
+ * 노인 보행 속도 하위 15% 값 0.85m/s (평균은 1.13m/s). 천천히 걷는 분도 늦지 않게 느린 쪽을 씀.
+ */
 export function walkMinutes(m: number): number {
-  return Math.max(1, Math.ceil(m / 67))
+  return Math.max(1, Math.ceil(m / 51))
 }
 
 /** "방금 전", "3분 전", "2시간 전" */

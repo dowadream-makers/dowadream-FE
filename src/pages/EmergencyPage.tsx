@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Icon from '../components/Icon'
 import { Modal } from '../components/Overlay'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, FontButton, Screen } from '../components/Screen'
 
 const EXAMPLES = ['갑자기 가슴이 심하게 아파요', '숨쉬기가 매우 힘들어요', '한쪽 팔다리에 힘이 빠지거나\n말이 어눌해요', '정신을 잃거나 쓰러졌어요']
 
@@ -10,7 +10,7 @@ export default function EmergencyPage() {
   const [open, setOpen] = useState(false)
   return (
     <Screen>
-      <AppBar title="119 안내" back />
+      <AppBar title="119 안내" back right={<FontButton />} />
       <div className="content">
         <div className="round-ic" style={{ background: '#fff', width: 92, height: 92, boxShadow: 'var(--shadow)' }}>
           <Icon name="siren" size={56} />

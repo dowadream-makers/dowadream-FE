@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { errorMessage } from '../api/client'
-import { fetchProviders, loginStartUrl, loginWithId } from '../api/auth'
+import { fetchProviders, HANGUL, HANGUL_ID_MSG, loginStartUrl, loginWithId } from '../api/auth'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, FontButton, Screen } from '../components/Screen'
 import { rememberLoginReturn, useFinishLogin } from '../lib/finishLogin'
 import type { LoginProvider } from '../lib/storage'
 
@@ -83,7 +83,7 @@ export default function LoginPage() {
 
   return (
     <Screen>
-      <AppBar title="로그인" back />
+      <AppBar title="로그인" back right={<FontButton />} />
       <div className="content" style={{ display: 'flex', flexDirection: 'column' }}>
         <div style={{ textAlign: 'center', margin: '18px 0 6px' }}>
           <Icon name="logo" size={64} height={58} />
@@ -98,7 +98,15 @@ export default function LoginPage() {
         </div>
 
         <form onSubmit={submit} noValidate>
-          <FormField label="아이디" value={loginId} onChange={setLoginId} autoComplete="username" autoCapitalize="none" placeholder="아이디" />
+          <FormField
+            label="아이디"
+            value={loginId}
+            onChange={setLoginId}
+            autoComplete="username"
+            autoCapitalize="none"
+            placeholder="아이디"
+            error={HANGUL.test(loginId) ? HANGUL_ID_MSG : undefined}
+          />
           <FormField
             label="비밀번호"
             type="password"

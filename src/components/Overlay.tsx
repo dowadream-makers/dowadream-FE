@@ -20,6 +20,21 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 
+/** 아직 준비 중인 기능을 눌렀을 때: 무엇이 안 되는지와 대신 할 일을 알려 줌 */
+export function SoonSheet({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)' }}>
+        준비 중
+      </span>
+      <div style={{ fontSize: 18, fontWeight: 700, margin: '12px 0 18px', lineHeight: 1.5 }}>{children}</div>
+      <button className="btn btn-pink" onClick={onClose}>
+        알겠어요
+      </button>
+    </Sheet>
+  )
+}
+
 /** 가운데 모달 (시안 05·12) */
 export function Modal({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   return (

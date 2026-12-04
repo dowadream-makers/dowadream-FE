@@ -18,9 +18,10 @@ export default function RegionSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="지역 변경" onClose={onClose}>
-      <p className="muted" style={{ fontSize: 17, marginBottom: 8 }}>
-        자주 찾는 지역을 눌러 고르세요.
-      </p>
+      <div className="tip" style={{ margin: '4px 0 10px' }}>
+        <Icon name="s-info" size={22} style={{ flex: 'none' }} />
+        <span>지금은 노원구 병원만 찾을 수 있어요.</span>
+      </div>
       {REGIONS.map((r) => (
         <button key={r} className="row" onClick={() => choose(r)}>
           <span className={`radio${r === region ? ' on' : ''}`} />
@@ -49,9 +50,6 @@ export default function RegionSheet({ onClose }: { onClose: () => void }) {
           다른 지역 직접 입력
         </button>
       )}
-      <p className="note" style={{ marginTop: 10, textAlign: 'center' }}>
-        시연용이라 지역을 바꿔도 병원 목록은 그대로예요.
-      </p>
     </Sheet>
   )
 }

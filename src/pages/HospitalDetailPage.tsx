@@ -6,7 +6,7 @@ import FavButton from '../components/FavButton'
 import { HospitalSub } from '../components/HospitalCard'
 import { CallSheet, RouteSheet } from '../components/HospitalSheets'
 import Icon from '../components/Icon'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
 import { LevelBadge, NATIONAL_AVG_WAIT, People } from '../components/Waiting'
 import { timeAgo } from '../lib/format'
 import { useLocation } from '../lib/location'
@@ -17,16 +17,20 @@ export default function HospitalDetailPage() {
   const [params] = useSearchParams()
   const symptom = params.get('symptom')
   const coords = useLocation()
-  const { data: h, isPending, error } = useHospital(id!, coords)
+  const { data: h, isPending, error, refetch } = useHospital(id!, coords)
   const [sheet, setSheet] = useState<'call' | 'route' | null>(null)
 
   if (isPending || error) {
     return (
       <Screen>
-        <AppBar title="병원 정보" back />
-        <p className="state">
-          {isPending ? '불러오는 중이에요…' : error instanceof ApiError && error.status === 404 ? '찾는 병원이 없어요.' : errorMessage(error)}
-        </p>
+        <AppBar title="병원 정보" back right={<FontButton />} />
+        {isPending ? (
+          <p className="state">불러오는 중이에요…</p>
+        ) : error instanceof ApiError && error.status === 404 ? (
+          <p className="state">찾는 병원이 없어요.</p>
+        ) : (
+          <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
+        )}
       </Screen>
     )
   }
@@ -34,7 +38,16 @@ export default function HospitalDetailPage() {
   const w = h.waiting
   return (
     <Screen>
-      <AppBar title="병원 정보" back right={<FavButton id={h.id} style={{ margin: 0 }} />} />
+      <AppBar
+        title="병원 정보"
+        back
+        right={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <FontButton />
+            <FavButton id={h.id} style={{ margin: 0 }} />
+          </div>
+        }
+      />
       <div className="content">
         <h2 style={{ fontSize: 28, fontWeight: 900, letterSpacing: -0.5 }}>{h.name}</h2>
         <HospitalSub h={h} style={{ fontSize: 18, margin: '4px 0 16px' }} />
@@ -76,7 +89,15 @@ export default function HospitalDetailPage() {
           <dl>
             <div className="info-row">
               <dt>전화번호</dt>
-              <dd style={{ color: 'var(--teal-ink)' }}>{h.phone ?? '정보 없음'}</dd>
+              <dd style={{ color: 'var(--teal-ink)' }}>
+                {h.phone ? (
+                  <button style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: 'inherit', textDecoration: 'underline' }} onClick={() => setSheet('call')}>
+                    {h.phone}
+                  </button>
+                ) : (
+                  '정보 없음'
+                )}
+              </dd>
             </div>
             <div className="info-row">
               <dt>주소</dt>
@@ -89,6 +110,11 @@ export default function HospitalDetailPage() {
         </p>
       </div>
       <div className="bottom-bar" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        {(!h.phone || h.lat == null || h.lng == null) && (
+          <p className="note" style={{ gridColumn: '1 / -1', textAlign: 'center' }}>
+            {!h.phone && h.lat == null ? '전화번호와 위치 정보가 없어요.' : !h.phone ? '전화번호 정보가 없어요.' : '위치 정보가 없어 길찾기를 할 수 없어요.'}
+          </p>
+        )}
         <button className="btn btn-teal" disabled={!h.phone} onClick={() => setSheet('call')}>
           <Icon name="phone" size={22} />
           전화하기

@@ -51,6 +51,9 @@ export async function fetchMe(token: string): Promise<Me> {
 // ── 아이디·비밀번호 (백엔드 docs/account-login.md) ──
 
 export const LOGIN_ID_RULE = /^[A-Za-z0-9_]{4,20}$/
+/** 아이디 칸에 한글 자판으로 친 글자가 들어갔는지 (바로 알려 주려고) */
+export const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]/
+export const HANGUL_ID_MSG = '한글이 들어갔어요. 영어 자판으로 바꿔 주세요.'
 
 export async function isLoginIdAvailable(loginId: string): Promise<boolean> {
   const res = await fetch(`${BASE_URL}/api/auth/login-id/available?loginId=${encodeURIComponent(loginId)}`)

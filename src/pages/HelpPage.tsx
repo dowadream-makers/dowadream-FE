@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from '../components/Icon'
+import { SoonSheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 
 const KINDS = [
@@ -13,6 +14,7 @@ const KINDS = [
 export default function HelpPage() {
   const [kind, setKind] = useState(KINDS[0].label)
   const [memo, setMemo] = useState('')
+  const [soon, setSoon] = useState(false)
 
   return (
     <Screen>
@@ -48,8 +50,17 @@ export default function HelpPage() {
         </p>
       </div>
       <div className="bottom-bar">
-        <button className="btn btn-pink">요청 내용 확인하기</button>
+        <button className="btn btn-pink" onClick={() => setSoon(true)}>
+          요청 내용 확인하기
+        </button>
       </div>
+      {soon && (
+        <SoonSheet title="생활 도움 요청" onClose={() => setSoon(false)}>
+          아직 요청을 보낼 수 없어요.
+          <br />
+          적은 내용은 어디에도 보내지 않았어요.
+        </SoonSheet>
+      )}
     </Screen>
   )
 }

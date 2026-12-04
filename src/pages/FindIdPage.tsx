@@ -4,7 +4,7 @@ import { findId, sendFindIdCode } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, FontButton, Screen } from '../components/Screen'
 
 /** 아이디 찾기: 가입 이메일 → 메일로 받은 인증번호 → 아이디 보여 주기 */
 export default function FindIdPage() {
@@ -48,7 +48,7 @@ export default function FindIdPage() {
 
   return (
     <Screen>
-      <AppBar title="아이디 찾기" back />
+      <AppBar title="아이디 찾기" back right={<FontButton />} />
       <div className="content">
         <div className="steps" aria-hidden>
           <span className="on" />

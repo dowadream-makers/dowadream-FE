@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export interface Coords {
   lat: number
@@ -12,11 +12,11 @@ export const DEFAULT_COORDS: Coords = { lat: 37.6543, lng: 127.0565 }
 export type LocationStatus = 'pending' | 'ok' | 'default'
 
 /** 사용자 위치를 한 번 받습니다. 서버에는 거리 계산용으로만 보내고 저장하지 않습니다. */
-export function useLocation(): Coords & { status: LocationStatus } {
+export function useLocation(): Coords & { status: LocationStatus; retry: () => void } {
   const [coords, setCoords] = useState<Coords>(DEFAULT_COORDS)
   const [status, setStatus] = useState<LocationStatus>('geolocation' in navigator ? 'pending' : 'default')
 
-  useEffect(() => {
+  const request = useCallback(() => {
     if (!('geolocation' in navigator)) return
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -29,7 +29,16 @@ export function useLocation(): Coords & { status: LocationStatus } {
     )
   }, [])
 
-  return { ...coords, status }
+  useEffect(request, [request])
+
+  // 다시 찾기: 받는 동안엔 "기준 위치" 안내를 잠시 숨김
+  const retry = () => {
+    if (!('geolocation' in navigator)) return
+    setStatus('pending')
+    request()
+  }
+
+  return { ...coords, status, retry }
 }
 
 // 소수 4자리(약 10m)로 줄여 같은 위치에서 다시 요청하지 않게 함

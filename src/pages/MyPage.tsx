@@ -4,6 +4,7 @@ import { updateNickname } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
+import { Modal, Sheet, SoonSheet } from '../components/Overlay'
 import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
@@ -35,11 +36,12 @@ export default function MyPage() {
   }
   const [region] = useRegion()
   const [regionOpen, setRegionOpen] = useState(false)
+  const [open, setOpen] = useState<'settings' | 'visited' | 'about' | 'logout' | null>(null)
 
   const rows = [
-    { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처' },
+    { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처', onClick: () => setOpen('settings') },
     { icon: 'pin', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '검색 지역', d: region, onClick: () => setRegionOpen(true) },
-    { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위' },
+    { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위', onClick: () => setOpen('about') },
   ]
 
   return (
@@ -96,10 +98,10 @@ export default function MyPage() {
                 <Icon name="star" size={34} style={{ color: 'var(--pink)' }} />
                 관심 병원
               </Link>
-              <div className="tile" style={{ height: 120 }}>
+              <button className="tile" style={{ height: 120, border: 0 }} onClick={() => setOpen('visited')}>
                 <Icon name="s-ok" size={34} />
                 다녀온 병원
-              </div>
+              </button>
             </div>
           </>
         ) : (
@@ -122,26 +124,68 @@ export default function MyPage() {
               <span className="ic-box" style={r.box}>
                 <Icon name={r.icon} size={26} />
               </span>
-              {loggedIn ? (
+              <div>
                 <div className="t">{r.t}</div>
-              ) : (
-                <div>
-                  <div className="t">{r.t}</div>
-                  <div className="d">{r.d}</div>
-                </div>
-              )}
+                <div className="d">{r.d}</div>
+              </div>
               <Icon name="next" size={22} className="chev" />
             </button>
           ))}
         </div>
         {loggedIn && (
-          <button className="btn btn-ghost" style={{ marginTop: 6 }} onClick={logout}>
+          <button className="btn btn-ghost" style={{ marginTop: 6 }} onClick={() => setOpen('logout')}>
             로그아웃
           </button>
         )}
       </div>
       <TabBar />
       {regionOpen && <RegionSheet onClose={() => setRegionOpen(false)} />}
+      {open === 'settings' && (
+        <SoonSheet title="편의 설정" onClose={() => setOpen(null)}>
+          아직 바꿀 수 있는 설정이 없어요.
+          <br />
+          글자는 위의 "글자 크게"로 키울 수 있어요.
+        </SoonSheet>
+      )}
+      {open === 'visited' && (
+        <SoonSheet title="다녀온 병원" onClose={() => setOpen(null)}>
+          아직 다녀온 병원을 모아 보여 드릴 수 없어요.
+          <br />
+          자주 가는 병원은 별을 눌러 관심 병원에 모아 두세요.
+        </SoonSheet>
+      )}
+      {open === 'about' && (
+        <Sheet title="서비스 안내" onClose={() => setOpen(null)}>
+          <ul style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.6, padding: '6px 0 16px 20px' }}>
+            <li>도와드림은 증상에 맞는 진료과와 가까운 병원을 알려 드려요. 병을 진단하지는 않아요.</li>
+            <li>가기 전에 꼭 병원에 전화로 물어보세요.</li>
+            <li>병원 정보는 건강보험심사평가원·국립중앙의료원 자료예요. 시연용 가상 병원은 병원 정보 화면에 따로 적혀 있어요.</li>
+            <li>대기 인원은 병원에 둔 장치나 병원 직원이 알려 준 값이에요. 정보가 없는 병원은 전국 평균을 참고로만 보여 드려요.</li>
+            <li>위험한 증상은 119에 연락하세요.</li>
+          </ul>
+          <button className="btn btn-pink" onClick={() => setOpen(null)}>
+            알겠어요
+          </button>
+        </Sheet>
+      )}
+      {open === 'logout' && (
+        <Modal onClose={() => setOpen(null)}>
+          <h3>로그아웃할까요?</h3>
+          <p>관심 병원 목록은 이 휴대폰에 그대로 남아요.</p>
+          <button
+            className="btn btn-pink"
+            onClick={() => {
+              logout()
+              setOpen(null)
+            }}
+          >
+            로그아웃
+          </button>
+          <button className="btn btn-ghost" onClick={() => setOpen(null)}>
+            취소
+          </button>
+        </Modal>
+      )}
     </Screen>
   )
 }

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
 import { useHospitals } from '../api/hospitals'
 import type { Hospital } from '../api/types'
 import HospitalCard from '../components/HospitalCard'
 import { CallSheet, RouteSheet } from '../components/HospitalSheets'
 import Icon from '../components/Icon'
-import { AppBar, FontButton, Screen } from '../components/Screen'
+import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
 import { useLocation } from '../lib/location'
 import { useFavorites } from '../lib/storage'
@@ -32,7 +32,7 @@ export default function HospitalListPage() {
 
   const filter = favTab ? { ids: fav.ids } : { dept, q: q.trim() || undefined }
   const enabled = !favTab || fav.ids.length > 0
-  const { data, isPending, error } = useHospitals(filter, coords, enabled)
+  const { data, isPending, error, refetch } = useHospitals(filter, coords, enabled)
 
   const setTab = (fav: boolean) => {
     const next = new URLSearchParams(params)
@@ -76,9 +76,14 @@ export default function HospitalListPage() {
           <div style={{ height: 14 }} />
         )}
         {!favTab && coords.status === 'default' && (
-          <p className="note" style={{ margin: '-4px 0 12px' }}>
-            내 위치를 받지 못해 노원구청 기준 거리로 보여요. 브라우저에서 위치 권한을 허용하면 내 주변 순서로 바뀌어요.
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '-4px 0 12px' }}>
+            <p className="note" style={{ flex: 1 }}>
+              노원구청 기준 거리예요.
+            </p>
+            <button className="field-btn" onClick={coords.retry}>
+              내 위치 다시 찾기
+            </button>
+          </div>
         )}
 
         {favTab && fav.ids.length === 0 ? (
@@ -86,9 +91,21 @@ export default function HospitalListPage() {
         ) : isPending ? (
           <p className="state">병원을 불러오는 중이에요…</p>
         ) : error ? (
-          <p className="state">{errorMessage(error)}</p>
+          <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
         ) : data.length === 0 ? (
-          <p className="state">조건에 맞는 병원이 없어요.</p>
+          <div className="state">
+            {q.trim() ? (
+              <>
+                <p>'{q.trim()}' 이름의 병원이 없어요.</p>
+                <p style={{ marginTop: 6 }}>이름을 조금만 넣어 보세요. (예: 내과)</p>
+              </>
+            ) : (
+              <p>조건에 맞는 병원이 없어요.</p>
+            )}
+            <Link to="/symptom" className="btn btn-line btn-sm" style={{ marginTop: 14 }}>
+              증상으로 찾기
+            </Link>
+          </div>
         ) : (
           data.map((h) => <HospitalCard key={h.id} h={h} detailHref={detailHref(h.id)} onCall={() => setCall(h)} onRoute={() => setRoute(h)} />)
         )}

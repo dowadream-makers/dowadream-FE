@@ -52,6 +52,7 @@ button{font:inherit;color:inherit}
 .btn-main{min-height:70px;border-radius:20px;justify-content:flex-start;padding:0 20px 0 22px;font-size:23px;gap:14px}
 .btn-main .chev{margin-left:auto}
 .btn-sm{min-height:54px;font-size:18px;border-radius:15px}
+.btn:disabled{opacity:.5}
 
 /* 공통 조각 */
 .pill{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;font-size:14px;font-weight:800}
@@ -62,7 +63,7 @@ button{font:inherit;color:inherit}
 .sec-h{display:flex;align-items:center;gap:6px;font-size:21px;font-weight:900;margin:18px 0 10px}
 .card{background:#fff;border-radius:22px;box-shadow:var(--shadow);padding:18px}
 .muted{color:var(--ink-2)}
-.note{font-size:14px;color:#7A7A7A;line-height:1.5}
+.note{font-size:16px;color:var(--ink-2);line-height:1.5}
 
 /* 홈 */
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -80,6 +81,7 @@ button{font:inherit;color:inherit}
 .chip{min-height:58px;border-radius:16px;background:#fff;border:2px solid var(--line);font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;padding:0 14px}
 .chip .m{color:var(--pink);font-weight:900}
 .chip.on{background:var(--blush);border-color:var(--pink);color:var(--pink-ink)}
+.chip.em{border-color:var(--red);color:var(--red-ink)} /* 누르면 119 화면으로 가는 응급 증상 */
 .cat{font-size:16px;font-weight:900;color:var(--teal-ink);margin:14px 0 8px}
 .chips.sm .chip{min-height:50px;font-size:17px}
 
@@ -108,7 +110,7 @@ button{font:inherit;color:inherit}
 .h-name{font-size:21px;font-weight:900;display:flex;align-items:center;gap:2px}
 .h-sub{font-size:17px;color:var(--ink-2);margin-top:2px;font-weight:600}
 .h-sub b{color:var(--teal-ink);font-weight:900}
-.fav{margin-left:auto;width:48px;height:48px;border-radius:14px;border:2px solid var(--line);background:#fff;display:grid;place-items:center;flex:none;color:#A8A8A8}
+.fav{margin-left:auto;width:48px;height:48px;border-radius:14px;border:2px solid var(--line);background:#fff;display:grid;place-items:center;flex:none;color:var(--ink-2)}
 .fav.on{background:var(--blush);border-color:var(--pink);color:var(--pink)}
 .wait{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:16px;background:#FFF8FA}
 .wait-l{display:flex;align-items:center;gap:8px}

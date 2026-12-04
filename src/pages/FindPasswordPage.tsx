@@ -4,7 +4,7 @@ import { resetPassword, sendResetCode } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, FontButton, Screen } from '../components/Screen'
 
 /** 비밀번호 찾기: 아이디·가입 이메일 → 메일로 받은 인증번호 + 새 비밀번호 → 완료 */
 export default function FindPasswordPage() {
@@ -62,7 +62,7 @@ export default function FindPasswordPage() {
 
   return (
     <Screen>
-      <AppBar title="비밀번호 찾기" back />
+      <AppBar title="비밀번호 찾기" back right={<FontButton />} />
       <div className="content">
         <div className="steps" aria-hidden>
           <span className="on" />
