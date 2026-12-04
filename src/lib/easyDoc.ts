@@ -167,7 +167,7 @@ export function toSentences(raw: string): string[] {
       if (!buf) buf = line
       // 줄바꿈으로 끊긴 낱말 끝("바랍니" + "다.")은 띄우지 않고 붙임
       else buf += /^[가-힣]{1,2}[.!?]?$/.test(line) ? line : ` ${line}`
-      const ended = /[.!?]$/.test(line) || line.length < full || /^[^\s]{1,12}\s*[:：]/.test(line)
+      const ended = /[.!?]$/.test(line) || line.length < full
       if (ended) {
         result.push(buf)
         buf = ''

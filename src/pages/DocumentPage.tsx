@@ -208,6 +208,15 @@ function ResultView({
     }
   }
 
+  // 로그인한 회원이고 서버 AI가 켜져 있으면 들어오자마자 핵심 요약을 만듦
+  const started = useRef(false)
+  useEffect(() => {
+    if (aiStatus.data?.available && !started.current) {
+      started.current = true
+      void askAi()
+    }
+  })
+
   const speakText =
     ai.state === 'done' ? [ai.data.summary, ...ai.data.points].join('\n') : [doc.kind ? `${doc.kind.name} 같아요.` : '', doc.plain].join('\n')
 
@@ -222,20 +231,61 @@ function ResultView({
         )}
 
         <div className="card">
-          {doc.kind ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span className="sec-h" style={{ margin: 0 }}>핵심 요약</span>
+            {doc.kind && <span className="pill pill-blush">{doc.kind.name}</span>}
+            {ai.state === 'done' && (
+              <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)' }}>
+                AI 요약 · 참고용
+              </span>
+            )}
+          </div>
+          {ai.state === 'loading' && <Waiting message="AI가 핵심만 추리고 있어요" hint="보통 5~40초 걸려요. 다른 분이 쓰고 있으면 조금 더 걸려요." />}
+          {ai.state === 'done' && (
             <>
-              <span className="pill pill-blush">이런 문서 같아요</span>
-              <p style={{ fontSize: 23, fontWeight: 900, marginTop: 8 }}>{doc.kind.name}</p>
-              <p className="note" style={{ marginTop: 4 }}>{doc.kind.hint}</p>
+              <p style={{ fontSize: 20, fontWeight: 900, marginTop: 10, lineHeight: 1.45 }}>{ai.data.summary}</p>
+              <ul className="doc-list">
+                {ai.data.points.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+              {ai.data.unverifiedNumbers.length > 0 && (
+                <p className="form-err">원문에서 찾지 못한 숫자가 있어요({ai.data.unverifiedNumbers.join(', ')}). 원래 문서와 꼭 비교해 보세요.</p>
+              )}
+              <p className="note" style={{ marginTop: 8 }}>AI가 틀릴 수 있어요. 날짜·돈·약은 원래 문서로 다시 확인하세요.</p>
             </>
-          ) : (
-            <p style={{ fontSize: 20, fontWeight: 800 }}>문서를 읽었어요. 아래에 쉽게 정리했어요.</p>
           )}
-          {speech.supported && (
+          {(ai.state === 'idle' || ai.state === 'error') && (
+            <>
+              {/* AI를 못 쓸 때: 규칙으로 고른 할 일 3개까지만 짧게 */}
+              {doc.kind && <p style={{ fontSize: 19, fontWeight: 800, marginTop: 10 }}>{doc.kind.hint}</p>}
+              {doc.todos.length > 0 ? (
+                <ul className="doc-list">
+                  {doc.todos.slice(0, 3).map((t, i) => (
+                    <li key={i}>{t.map((g) => g.text).join('')}</li>
+                  ))}
+                </ul>
+              ) : (
+                !doc.kind && <p style={{ fontSize: 18, fontWeight: 700, marginTop: 10 }}>아래 "자세히 보기"에 쉽게 풀어 두었어요.</p>
+              )}
+              {ai.state === 'error' && (
+                <>
+                  <p style={{ fontSize: 16, fontWeight: 700, color: 'var(--red-ink)', marginTop: 10 }}>AI 요약을 못 했어요: {ai.message}</p>
+                  <button className="btn btn-line btn-sm" style={{ marginTop: 8 }} onClick={askAi}>
+                    AI 요약 다시 하기
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {speech.supported && ai.state !== 'loading' && (
             <button className="btn btn-teal" style={{ marginTop: 14 }} onClick={() => speech.toggle(speakText)}>
               <Icon name="speaker" size={28} />
               {speech.speaking ? '그만 듣기' : '소리로 듣기'}
             </button>
+          )}
+          {aiStatus.data?.available && ai.state !== 'loading' && (
+            <p className="note" style={{ marginTop: 8 }}>AI 요약은 읽은 글자만 도와드림 서버로 보내요. 사진은 보내지 않고, 글자는 저장하지 않아요.</p>
           )}
         </div>
 
@@ -245,45 +295,6 @@ function ResultView({
             <span>돈을 보내라거나 번호를 알려 달라는 내용이 있어요. 보내기 전에 가족이나 보낸 곳에 전화로 꼭 확인하세요.</span>
           </div>
         )}
-
-        {aiStatus.data?.available && (
-          <div className="card" style={{ marginTop: 14 }}>
-            {ai.state === 'idle' && (
-              <button className="btn btn-tline" onClick={askAi}>
-                <Icon name="spark" size={24} />
-                AI로 더 쉽게 풀기
-              </button>
-            )}
-            {ai.state === 'idle' && <p className="note" style={{ marginTop: 8 }}>누르면 읽은 글자만 도와드림 서버로 보내요. 사진은 보내지 않고, 글자는 저장하지 않아요.</p>}
-            {ai.state === 'loading' && <Waiting message="AI가 쉬운 말로 풀어 쓰고 있어요" hint="보통 5~40초 걸려요. 다른 분이 쓰고 있으면 조금 더 걸려요." />}
-            {ai.state === 'error' && (
-              <>
-                <p style={{ fontSize: 17, fontWeight: 700, color: 'var(--red-ink)' }}>{ai.message}</p>
-                <button className="btn btn-line btn-sm" style={{ marginTop: 10 }} onClick={askAi}>
-                  다시 시도
-                </button>
-              </>
-            )}
-            {ai.state === 'done' && (
-              <>
-                <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)' }}>
-                  AI 풀이 · 참고용
-                </span>
-                <p style={{ fontSize: 20, fontWeight: 900, marginTop: 8, lineHeight: 1.45 }}>{ai.data.summary}</p>
-                <ul className="doc-list">
-                  {ai.data.points.map((p, i) => (
-                    <li key={i}>{p}</li>
-                  ))}
-                </ul>
-                {ai.data.unverifiedNumbers.length > 0 && (
-                  <p className="form-err">원문에서 찾지 못한 숫자가 있어요({ai.data.unverifiedNumbers.join(', ')}). 원래 문서와 꼭 비교해 보세요.</p>
-                )}
-                <p className="note" style={{ marginTop: 8 }}>AI가 틀릴 수 있어요. 날짜·돈·약은 원래 문서로 다시 확인하세요.</p>
-              </>
-            )}
-          </div>
-        )}
-
         {(doc.dates.length > 0 || doc.money.length > 0 || doc.phones.length > 0) && (
           <>
             <div className="sec-h">꼭 확인할 것</div>
@@ -328,10 +339,11 @@ function ResultView({
           </>
         )}
 
-        {doc.todos.length > 0 && (
-          <>
-            <div className="sec-h">해야 할 일</div>
-            <div className="card">
+        <details className="card doc-fix" style={{ marginTop: 14 }}>
+          <summary>자세히 보기 (해야 할 일 · 쉽게 풀어 쓴 글)</summary>
+          {doc.todos.length > 0 && (
+            <>
+              <div className="sec-h">해야 할 일</div>
               <ol className="doc-list">
                 {doc.todos.map((t, i) => (
                   <li key={i}>
@@ -339,18 +351,17 @@ function ResultView({
                   </li>
                 ))}
               </ol>
-            </div>
-          </>
-        )}
-
-        <div className="sec-h">쉽게 풀어 쓴 글</div>
-        <div className="card doc-text">
-          {doc.sentences.map((s, i) => (
-            <p key={i}>
-              <Glossed segs={s} />
-            </p>
-          ))}
-        </div>
+            </>
+          )}
+          <div className="sec-h">쉽게 풀어 쓴 글</div>
+          <div className="doc-text">
+            {doc.sentences.map((s, i) => (
+              <p key={i}>
+                <Glossed segs={s} />
+              </p>
+            ))}
+          </div>
+        </details>
 
         <details className="card doc-fix" style={{ marginTop: 14 }}>
           <summary>읽은 글자 보기 · 고치기</summary>

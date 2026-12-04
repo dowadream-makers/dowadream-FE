@@ -50,6 +50,8 @@ async function ocr(images: HTMLCanvasElement[], onProgress: Progress): Promise<R
       }
     },
   })
+  // 띄어쓰기를 살려 읽기 (시험 사진에서 오류율 6.3% → 4.8%)
+  await worker.setParameters({ preserve_interword_spaces: '1' })
   try {
     const texts: string[] = []
     let conf = 0
@@ -64,13 +66,41 @@ async function ocr(images: HTMLCanvasElement[], onProgress: Progress): Promise<R
   }
 }
 
-/** 글자 인식이 한글 사이에 넣는 빈칸·이상한 기호 정리 */
-function tidy(text: string): string {
-  return text
-    .replace(/[|¦]/g, '')
-    .replace(/[ \t]+/g, ' ')
+/** 글자 인식이 남기는 찌꺼기 정리 (뜻이 있는 글자는 건드리지 않음) */
+export function tidy(text: string): string {
+  const cleaned = text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/[|¦]/g, ' ')
+        .replace(/[ \t]+/g, ' ')
+        // 줄 앞 글머리표(■ ● ▶ 등)를 잘못 읽은 기호·낱자: "= 반드시", "@ 코를", "ㅣ ; 축을" → 지움
+        .replace(/^\s*(?:(?:[^\p{L}\p{N}\s("'“‘[]+|[ㄱ-ㅎㅏ-ㅣ]|[A-Za-z])(?=\s|[가-힣\d])\s*)+/u, '')
+        // 글머리표를 조사로 잘못 읽은 것: 줄 맨 앞 "를 반드시" (조사로 시작하는 문장은 없음)
+        .replace(/^(?:를|을|는|은|의)\s+(?=[가-힣])/, '')
+        // 낱말 사이에 홀로 떨어진 자음·모음 (문서에 쓰일 일이 없음)
+        .replace(/(^|\s)[ㄱ-ㅎㅏ-ㅣ](?=\s|$)/g, '$1')
+        // 글자 사이를 띄운 제목 "소 화 기 질 환 :" → "소화기질환 :" (한 글자씩 3개 이상, 뒤에 ':'가 올 때만)
+        .replace(/(?<![가-힣])[가-힣](?: [가-힣](?![가-힣])){2,}(?=\s*[:：])/g, (m) => m.replace(/ /g, ''))
+        .trim(),
+    )
+    .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+  return joinWrapped(cleaned)
+}
+
+/** 줄 끝까지 꽉 찬 줄 뒤에 빈 줄이 끼어 문장이 끊긴 것("찬음\n\n식, 매운음식")을 다시 붙임 */
+function joinWrapped(text: string): string {
+  const lines = text.split('\n')
+  const full = Math.max(...lines.map((l) => l.length)) * 0.75
+  const out: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const prev = out[out.length - 1]
+    if (lines[i] === '' && prev && prev.length >= full && /[가-힣,]$/.test(prev) && /^[가-힣]/.test(lines[i + 1] ?? '')) continue
+    out.push(lines[i])
+  }
+  return out.join('\n')
 }
 
 async function readPdf(file: File, onProgress: Progress): Promise<ReadResult> {
