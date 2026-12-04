@@ -24,6 +24,7 @@ export default function HospitalListPage() {
   const searchMode = params.get('search') === '1'
   const dept = params.get('dept') ?? undefined
   const symptom = params.get('symptom')
+  const bySpecialist = params.get('sort') === 'spec'
   const [q, setQ] = useState('')
   const coords = useLocation()
   const fav = useFavorites()
@@ -33,6 +34,17 @@ export default function HospitalListPage() {
   const filter = favTab ? { ids: fav.ids } : { dept, q: q.trim() || undefined }
   const enabled = !favTab || fav.ids.length > 0
   const { data, isPending, error, refetch } = useHospitals(filter, coords, enabled)
+
+  // 서버는 가까운 순으로 준다. 전문의 많은 순은 여기서 다시 정렬(같으면 가까운 순 유지, 정보 없음은 뒤로).
+  const sorted = (list: Hospital[]) =>
+    bySpecialist ? [...list].sort((a, b) => (b.specialistTotal ?? -1) - (a.specialistTotal ?? -1)) : list
+
+  const setSort = (spec: boolean) => {
+    const next = new URLSearchParams(params)
+    if (spec) next.set('sort', 'spec')
+    else next.delete('sort')
+    setParams(next, { replace: true })
+  }
 
   const setTab = (fav: boolean) => {
     const next = new URLSearchParams(params)
@@ -86,6 +98,17 @@ export default function HospitalListPage() {
           </div>
         )}
 
+        {!favTab && (
+          <div className="chips sm" role="radiogroup" aria-label="정렬" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <button className={`chip${bySpecialist ? '' : ' on'}`} role="radio" aria-checked={!bySpecialist} onClick={() => setSort(false)}>
+              가까운 순
+            </button>
+            <button className={`chip${bySpecialist ? ' on' : ''}`} role="radio" aria-checked={bySpecialist} onClick={() => setSort(true)}>
+              전문의 많은 순
+            </button>
+          </div>
+        )}
+
         {favTab && fav.ids.length === 0 ? (
           <p className="state">병원 카드의 별을 누르면 여기에 모여요.</p>
         ) : isPending ? (
@@ -107,7 +130,7 @@ export default function HospitalListPage() {
             </Link>
           </div>
         ) : (
-          data.map((h) => <HospitalCard key={h.id} h={h} detailHref={detailHref(h.id)} onCall={() => setCall(h)} onRoute={() => setRoute(h)} />)
+          sorted(data).map((h) => <HospitalCard key={h.id} h={h} detailHref={detailHref(h.id)} onCall={() => setCall(h)} onRoute={() => setRoute(h)} />)
         )}
       </div>
       <TabBar />
