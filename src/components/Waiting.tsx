@@ -27,6 +27,10 @@ export function People({ waiting, size }: { waiting: Waiting; size: number }) {
   )
 }
 
+// 대기 정보가 없을 때 보여 주는 참고값. 이 병원 실측이 아니라 전국 설문 평균이다.
+// 출처: 보건복지부·한국보건사회연구원 '2024 의료서비스 경험조사', 외래 접수 후 대기 평균 16.7분
+export const NATIONAL_AVG_WAIT = { minutes: 17, source: '2024 의료서비스 경험조사' }
+
 /** 병원 카드 안의 대기 상자 (06·07) */
 export function WaitBox({ waiting }: { waiting: Waiting | null }) {
   return (
@@ -41,6 +45,11 @@ export function WaitBox({ waiting }: { waiting: Waiting | null }) {
             {waiting.people}명<small>대기 중</small>
           </div>
           <div className="t">약 {waiting.minutes}분</div>
+        </div>
+      )}
+      {!waiting && (
+        <div className="wait-r">
+          <div className="t">전국 평균 약 {NATIONAL_AVG_WAIT.minutes}분 (참고)</div>
         </div>
       )}
     </div>

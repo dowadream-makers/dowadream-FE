@@ -7,7 +7,7 @@ import { HospitalSub } from '../components/HospitalCard'
 import { CallSheet, RouteSheet } from '../components/HospitalSheets'
 import Icon from '../components/Icon'
 import { AppBar, Screen } from '../components/Screen'
-import { LevelBadge, People } from '../components/Waiting'
+import { LevelBadge, NATIONAL_AVG_WAIT, People } from '../components/Waiting'
 import { timeAgo } from '../lib/format'
 import { useLocation } from '../lib/location'
 
@@ -59,9 +59,17 @@ export default function HospitalDetailPage() {
               </div>
             </>
           ) : (
-            <div className="muted" style={{ fontSize: 18, fontWeight: 700, marginTop: 14 }}>
-              지금은 대기 정보가 없어요. 병원에 전화로 물어보세요.
-            </div>
+            <>
+              <div className="muted" style={{ fontSize: 18, fontWeight: 700, marginTop: 14 }}>
+                지금은 대기 정보가 없어요. 병원에 전화로 물어보세요.
+              </div>
+              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 10 }}>
+                참고로, 전국 평균은 약 {NATIONAL_AVG_WAIT.minutes}분 기다려요
+              </div>
+              <div className="note" style={{ marginTop: 4 }}>
+                {NATIONAL_AVG_WAIT.source} 전국 평균이에요. 이 병원에서 잰 값이 아니에요.
+              </div>
+            </>
           )}
         </div>
         <div className="card" style={{ marginTop: 14, padding: '6px 18px' }}>
