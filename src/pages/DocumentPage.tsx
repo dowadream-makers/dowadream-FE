@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { errorMessage } from '../api/client'
+import { useNavigate } from 'react-router'
+import { ApiError, errorMessage } from '../api/client'
 import { explainDocument, useDocumentAi, type DocumentExplain } from '../api/documents'
 import Icon from '../components/Icon'
+import { Sheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import { analyze, dDay, formatDate, type Segment } from '../lib/easyDoc'
 import { readDocument } from '../lib/ocr'
+import { useLogin } from '../lib/storage'
 
 type Step =
   | { kind: 'start' }
@@ -14,6 +17,7 @@ type Step =
 
 /** 16 문서 쉽게 보기: 사진·PDF를 휴대폰 안에서 읽고 쉬운 말로 정리 */
 export default function DocumentPage() {
+  const { loggedIn } = useLogin()
   const [step, setStep] = useState<Step>({ kind: 'start' })
   const cameraRef = useRef<HTMLInputElement>(null)
   const pickRef = useRef<HTMLInputElement>(null)
@@ -50,17 +54,12 @@ export default function DocumentPage() {
       <AppBar title="문서 쉽게 보기" back right={<FontButton />} />
       {fileInputs}
       {step.kind === 'start' && <StartView onCamera={() => cameraRef.current?.click()} onPick={() => pickRef.current?.click()} />}
+      {/* 화면은 누구에게나 보이고(시연), 쓰려면 로그인. 맥미니 서버 하나로 AI를 돌려서 사용량을 회원 단위로 막음 */}
+      {!loggedIn && <LoginNeeded />}
       {step.kind === 'reading' && (
         <div className="content">
           <div className="card" style={{ textAlign: 'center', padding: '30px 18px' }}>
-            <Icon name="doc-ill" size={80} />
-            <p style={{ fontSize: 21, fontWeight: 900, marginTop: 10 }}>{step.message}</p>
-            {step.ratio !== undefined && (
-              <div className="doc-bar" role="progressbar" aria-valuenow={Math.round(step.ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
-                <i style={{ width: `${Math.round(step.ratio * 100)}%` }} />
-              </div>
-            )}
-            <p className="note" style={{ marginTop: 10 }}>보통 10~30초 걸려요. 화면을 끄지 말고 기다려 주세요.</p>
+            <Waiting message={step.message} ratio={step.ratio} hint="보통 10~30초 걸려요. 화면을 끄지 말고 기다려 주세요." />
           </div>
         </div>
       )}
@@ -184,12 +183,20 @@ function ResultView({
     state: 'idle',
   })
   const aiStatus = useDocumentAi()
+  const login = useLogin()
+  const navigate = useNavigate()
 
   const askAi = async () => {
     setAi({ state: 'loading' })
     try {
-      setAi({ state: 'done', data: await explainDocument(text.slice(0, 4000)) })
+      setAi({ state: 'done', data: await explainDocument(text.slice(0, 4000), login.info?.token ?? '') })
     } catch (e) {
+      // 로그인이 만료됐으면 다시 로그인하게
+      if (e instanceof ApiError && e.status === 401) {
+        login.logout()
+        navigate('/login', { state: { from: '/document' } })
+        return
+      }
       setAi({ state: 'error', message: errorMessage(e) })
     }
   }
@@ -241,7 +248,7 @@ function ResultView({
               </button>
             )}
             {ai.state === 'idle' && <p className="note" style={{ marginTop: 8 }}>누르면 읽은 글자만 도와드림 서버로 보내요. 사진은 보내지 않고, 글자는 저장하지 않아요.</p>}
-            {ai.state === 'loading' && <p className="state" style={{ padding: '14px 0' }}>AI가 풀어 쓰고 있어요… (10~40초)</p>}
+            {ai.state === 'loading' && <Waiting message="AI가 쉬운 말로 풀어 쓰고 있어요" hint="보통 5~40초 걸려요. 다른 분이 쓰고 있으면 조금 더 걸려요." />}
             {ai.state === 'error' && (
               <>
                 <p style={{ fontSize: 17, fontWeight: 700, color: 'var(--red-ink)' }}>{ai.message}</p>
@@ -360,5 +367,49 @@ function ResultView({
         </button>
       </div>
     </>
+  )
+}
+
+/** 기다리는 동안: 돌아가는 표시 + 지난 시간(멈춘 게 아니라는 것을 보여 줌) + 진행 막대(알 때만) */
+function Waiting({ message, ratio, hint }: { message: string; ratio?: number; hint: string }) {
+  const [sec, setSec] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setSec((s) => s + 1), 1000)
+    return () => clearInterval(t)
+  }, [])
+  return (
+    <div role="status" aria-live="polite" style={{ textAlign: 'center', padding: '8px 0' }}>
+      <div className="doc-spin" aria-hidden />
+      <p style={{ fontSize: 20, fontWeight: 900, marginTop: 12 }}>{message}</p>
+      <p style={{ fontSize: 17, fontWeight: 700, color: 'var(--teal-ink)', marginTop: 4 }}>
+        {ratio !== undefined ? `${Math.round(ratio * 100)}% · ` : ''}
+        {sec}초 지났어요
+      </p>
+      <div className="doc-bar" role="progressbar" aria-valuenow={ratio !== undefined ? Math.round(ratio * 100) : undefined} aria-valuemin={0} aria-valuemax={100}>
+        <i className={ratio === undefined ? 'doc-bar-run' : undefined} style={ratio !== undefined ? { width: `${Math.round(ratio * 100)}%` } : undefined} />
+      </div>
+      <p className="note" style={{ marginTop: 10 }}>{hint}</p>
+    </div>
+  )
+}
+
+/** 로그인 전에 들어오면: 이유를 먼저 알려 주고 14 로그인 화면으로 (관심 병원 별과 같은 방식) */
+function LoginNeeded() {
+  const navigate = useNavigate()
+  const goHome = () => navigate('/', { replace: true })
+  return (
+    <Sheet title="문서 쉽게 보기" onClose={goHome}>
+      <p style={{ fontSize: 18, fontWeight: 700, margin: '8px 0 18px', lineHeight: 1.5 }}>
+        문서 쉽게 보기는
+        <br />
+        로그인한 뒤에 쓸 수 있어요.
+      </p>
+      <button className="btn btn-pink" onClick={() => navigate('/login', { state: { from: '/document' } })}>
+        로그인하기
+      </button>
+      <button className="btn btn-ghost" onClick={goHome}>
+        홈으로
+      </button>
+    </Sheet>
   )
 }

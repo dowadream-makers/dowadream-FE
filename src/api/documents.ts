@@ -20,13 +20,13 @@ export function useDocumentAi() {
   })
 }
 
-/** 읽은 글자만 보냄 (사진은 보내지 않음). 서버는 저장하지 않음 */
-export async function explainDocument(text: string): Promise<DocumentExplain> {
+/** 읽은 글자만 보냄 (사진은 보내지 않음). 서버는 저장하지 않음. 로그인한 회원만 */
+export async function explainDocument(text: string, token: string): Promise<DocumentExplain> {
   let res: Response
   try {
     res = await fetch(`${BASE_URL}/api/documents/explain`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ text }),
     })
   } catch {

@@ -249,3 +249,8 @@ button.row:last-child{border-bottom:0}
 .doc-fix textarea{min-height:180px;font-size:16px;line-height:1.5}
 .doc-warn{background:var(--amber-soft);color:var(--amber-ink)}
 .doc-danger{background:var(--red-soft);color:var(--red-ink)}
+.doc-spin{width:46px;height:46px;margin:0 auto;border-radius:50%;border:5px solid var(--blush);border-top-color:var(--pink);animation:doc-spin .9s linear infinite}
+.doc-bar-run{width:35%;animation:doc-run 1.4s ease-in-out infinite}
+@keyframes doc-spin{to{transform:rotate(360deg)}}
+@keyframes doc-run{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+@media (prefers-reduced-motion:reduce){.doc-spin,.doc-bar-run{animation-duration:3s}}
