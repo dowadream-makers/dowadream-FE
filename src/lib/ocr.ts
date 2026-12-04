@@ -23,9 +23,9 @@ async function decode(file: Blob): Promise<{ img: CanvasImageSource; width: numb
   }
 }
 
-async function toCanvas(file: Blob): Promise<HTMLCanvasElement> {
+async function toCanvas(file: Blob, maxSide = MAX_SIDE): Promise<HTMLCanvasElement> {
   const { img, width, height, done } = await decode(file)
-  const scale = Math.min(1, MAX_SIDE / Math.max(width, height))
+  const scale = Math.min(1, maxSide / Math.max(width, height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
@@ -139,7 +139,23 @@ async function readPdf(file: File, onProgress: Progress): Promise<ReadResult> {
 }
 
 export async function readDocument(file: File, onProgress: Progress): Promise<ReadResult> {
-  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) return readPdf(file, onProgress)
+  if (isPdf(file)) return readPdf(file, onProgress)
   onProgress('사진을 준비하고 있어요')
   return ocr([await toCanvas(file)], onProgress)
+}
+
+/** AI가 사진을 직접 읽도록 보낼 JPEG(base64). 긴 변 1,600px로 줄여 보통 0.3~0.8MB */
+export async function toJpegBase64(file: File): Promise<string> {
+  const canvas = await toCanvas(file, 1600)
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('사진을 줄이지 못했어요'))), 'image/jpeg', 0.85),
+  )
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
+export function isPdf(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
 }

@@ -8,6 +8,8 @@ export type DocumentExplain = {
   /** AI 글에 있는데 원문에서 못 찾은 숫자 */
   unverifiedNumbers: string[]
   model: string
+  /** 사진으로 보냈을 때만: AI가 사진에서 옮겨 적은 글자 */
+  text?: string | null
 }
 
 /** 서버에 로컬 AI가 켜져 있을 때만 'AI로 더 쉽게' 버튼을 보여 줌 */
@@ -20,14 +22,23 @@ export function useDocumentAi() {
   })
 }
 
-/** 읽은 글자만 보냄 (사진은 보내지 않음). 서버는 저장하지 않음. 로그인한 회원만 */
-export async function explainDocument(text: string, token: string): Promise<DocumentExplain> {
+/** 읽은 글자를 보내 풀어 쓰기. 서버는 저장하지 않음. 로그인한 회원만 */
+export function explainDocument(text: string, token: string): Promise<DocumentExplain> {
+  return post('/api/documents/explain', { text }, token)
+}
+
+/** 사진을 보내 AI가 직접 읽고 풀어 쓰기. 서버는 사진을 저장하지 않고 메모리에서만 쓰고 버림 */
+export function explainDocumentImage(imageBase64: string, token: string): Promise<DocumentExplain> {
+  return post('/api/documents/explain-image', { image: imageBase64 }, token)
+}
+
+async function post(path: string, body: unknown, token: string): Promise<DocumentExplain> {
   let res: Response
   try {
-    res = await fetch(`${BASE_URL}/api/documents/explain`, {
+    res = await fetch(`${BASE_URL}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(body),
     })
   } catch {
     throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')

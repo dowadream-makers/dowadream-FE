@@ -1,36 +1,64 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { explainDocument, useDocumentAi, type DocumentExplain } from '../api/documents'
+import { explainDocument, explainDocumentImage, useDocumentAi, type DocumentExplain } from '../api/documents'
 import Icon from '../components/Icon'
 import { Sheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import { analyze, dDay, formatDate, type Segment } from '../lib/easyDoc'
-import { readDocument } from '../lib/ocr'
+import { isPdf, readDocument, toJpegBase64 } from '../lib/ocr'
 import { useLogin } from '../lib/storage'
 
 type Step =
   | { kind: 'start' }
   | { kind: 'reading'; message: string; ratio?: number }
-  | { kind: 'result'; text: string; confidence: number }
+  | { kind: 'result'; text: string; confidence: number; ai?: DocumentExplain; notice?: string }
   | { kind: 'error'; message: string; detail?: string }
 
 /** 16 문서 쉽게 보기: 사진·PDF를 휴대폰 안에서 읽고 쉬운 말로 정리 */
 export default function DocumentPage() {
-  const { loggedIn } = useLogin()
+  const login = useLogin()
+  const { loggedIn } = login
+  const navigate = useNavigate()
+  const aiStatus = useDocumentAi()
   const [step, setStep] = useState<Step>({ kind: 'start' })
   const cameraRef = useRef<HTMLInputElement>(null)
   const pickRef = useRef<HTMLInputElement>(null)
 
+  /** 사진은 맥미니 AI가 직접 읽음 (휴대폰 글자 인식보다 정확). 실패하면 휴대폰 안에서 읽기로 */
+  const readWithAi = async (file: File): Promise<boolean> => {
+    setStep({ kind: 'reading', message: 'AI가 사진을 읽고 핵심만 추리고 있어요' })
+    try {
+      const ai = await explainDocumentImage(await toJpegBase64(file), login.info?.token ?? '')
+      setStep({ kind: 'result', text: ai.text ?? '', confidence: 100, ai })
+      return true
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        login.logout()
+        navigate('/login', { state: { from: '/document' } })
+        return true
+      }
+      console.warn('AI 사진 읽기 실패, 휴대폰에서 읽기로', e)
+      return false
+    }
+  }
+
   const onFile = async (file: File | undefined) => {
     if (!file) return
+    if (aiStatus.data?.available && !isPdf(file) && (await readWithAi(file))) return
+    const aiFailed = aiStatus.data?.available && !isPdf(file)
     setStep({ kind: 'reading', message: '준비하고 있어요' })
     try {
       const r = await readDocument(file, (message, ratio) => setStep({ kind: 'reading', message, ratio }))
       if (r.text.replace(/\s/g, '').length < 5) {
         setStep({ kind: 'error', message: '글자를 찾지 못했어요. 문서가 화면에 가득 차게, 밝은 곳에서 다시 찍어 주세요.' })
       } else {
-        setStep({ kind: 'result', text: r.text, confidence: r.confidence })
+        setStep({
+          kind: 'result',
+          text: r.text,
+          confidence: r.confidence,
+          notice: aiFailed ? 'AI가 사진을 읽지 못해 휴대폰에서 읽었어요. 틀린 글자가 있을 수 있어요.' : undefined,
+        })
       }
     } catch (e) {
       console.error('문서 읽기 실패', e)
@@ -59,7 +87,7 @@ export default function DocumentPage() {
     <Screen>
       <AppBar title="문서 쉽게 보기" back right={<FontButton />} />
       {fileInputs}
-      {step.kind === 'start' && <StartView onCamera={() => cameraRef.current?.click()} onPick={() => pickRef.current?.click()} />}
+      {step.kind === 'start' && <StartView aiOn={!!aiStatus.data?.available} onCamera={() => cameraRef.current?.click()} onPick={() => pickRef.current?.click()} />}
       {/* 화면은 누구에게나 보이고(시연), 쓰려면 로그인. 맥미니 서버 하나로 AI를 돌려서 사용량을 회원 단위로 막음 */}
       {!loggedIn && <LoginNeeded />}
       {step.kind === 'reading' && (
@@ -86,6 +114,8 @@ export default function DocumentPage() {
           key={step.text}
           text={step.text}
           lowConfidence={step.confidence < 60}
+          initialAi={step.ai}
+          notice={step.notice}
           onFix={(text) => setStep({ kind: 'result', text, confidence: 100 })}
           onRestart={restart}
         />
@@ -94,7 +124,7 @@ export default function DocumentPage() {
   )
 }
 
-function StartView({ onCamera, onPick }: { onCamera: () => void; onPick: () => void }) {
+function StartView({ aiOn, onCamera, onPick }: { aiOn: boolean; onCamera: () => void; onPick: () => void }) {
   return (
     <div className="content">
       <div className="card" style={{ textAlign: 'center', padding: '26px 18px' }}>
@@ -124,7 +154,7 @@ function StartView({ onCamera, onPick }: { onCamera: () => void; onPick: () => v
       </div>
       <div className="tip" style={{ marginTop: 16 }}>
         <Icon name="shield" size={22} style={{ flex: 'none' }} />
-        <span>사진과 파일은 서버로 보내지 않아요. 휴대폰 안에서 읽어요.</span>
+        <span>{aiOn ? '사진은 도와드림 서버의 AI가 읽고 바로 지워요. 어디에도 저장하지 않아요.' : '사진과 파일은 서버로 보내지 않아요. 휴대폰 안에서 읽어요.'}</span>
       </div>
     </div>
   )
@@ -174,11 +204,15 @@ function useSpeech() {
 function ResultView({
   text,
   lowConfidence,
+  initialAi,
+  notice,
   onFix,
   onRestart,
 }: {
   text: string
   lowConfidence: boolean
+  initialAi?: DocumentExplain
+  notice?: string
   onFix: (text: string) => void
   onRestart: () => void
 }) {
@@ -186,9 +220,9 @@ function ResultView({
   const doc = useMemo(() => analyze(text, today), [text, today])
   const speech = useSpeech()
   const [draft, setDraft] = useState(text)
-  const [ai, setAi] = useState<{ state: 'idle' | 'loading' } | { state: 'done'; data: DocumentExplain } | { state: 'error'; message: string }>({
-    state: 'idle',
-  })
+  const [ai, setAi] = useState<{ state: 'idle' | 'loading' } | { state: 'done'; data: DocumentExplain } | { state: 'error'; message: string }>(
+    initialAi ? { state: 'done', data: initialAi } : { state: 'idle' },
+  )
   const aiStatus = useDocumentAi()
   const login = useLogin()
   const navigate = useNavigate()
@@ -211,7 +245,7 @@ function ResultView({
   // 로그인한 회원이고 서버 AI가 켜져 있으면 들어오자마자 핵심 요약을 만듦
   const started = useRef(false)
   useEffect(() => {
-    if (aiStatus.data?.available && !started.current) {
+    if (aiStatus.data?.available && !started.current && !initialAi) {
       started.current = true
       void askAi()
     }
@@ -223,6 +257,12 @@ function ResultView({
   return (
     <>
       <div className="content">
+        {notice && (
+          <div className="tip doc-warn" style={{ marginBottom: 12 }}>
+            <Icon name="s-warn" size={22} style={{ flex: 'none' }} />
+            <span>{notice}</span>
+          </div>
+        )}
         {lowConfidence && (
           <div className="tip doc-warn" style={{ marginBottom: 12 }}>
             <Icon name="s-warn" size={22} style={{ flex: 'none' }} />
@@ -285,7 +325,7 @@ function ResultView({
             </button>
           )}
           {aiStatus.data?.available && ai.state !== 'loading' && (
-            <p className="note" style={{ marginTop: 8 }}>AI 요약은 읽은 글자만 도와드림 서버로 보내요. 사진은 보내지 않고, 글자는 저장하지 않아요.</p>
+            <p className="note" style={{ marginTop: 8 }}>사진과 글자는 도와드림 서버의 AI가 요약에만 쓰고 저장하지 않아요.</p>
           )}
         </div>
 
