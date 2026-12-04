@@ -13,7 +13,7 @@ type Step =
   | { kind: 'start' }
   | { kind: 'reading'; message: string; ratio?: number }
   | { kind: 'result'; text: string; confidence: number }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; detail?: string }
 
 /** 16 문서 쉽게 보기: 사진·PDF를 휴대폰 안에서 읽고 쉬운 말로 정리 */
 export default function DocumentPage() {
@@ -32,8 +32,14 @@ export default function DocumentPage() {
       } else {
         setStep({ kind: 'result', text: r.text, confidence: r.confidence })
       }
-    } catch {
-      setStep({ kind: 'error', message: '문서를 읽지 못했어요. 인터넷이 연결된 곳에서 다시 해 주세요. (처음 한 번은 글자 읽는 도구를 받아요)' })
+    } catch (e) {
+      console.error('문서 읽기 실패', e)
+      setStep({
+        kind: 'error',
+        message: '문서를 읽지 못했어요. 인터넷이 연결된 곳에서 다시 해 주세요. (처음 한 번은 글자 읽는 도구를 받아요)',
+        // 원인을 찾을 수 있게 오류 내용을 작게 보여 줌 (화면을 찍어 보내 주시면 됨)
+        detail: e instanceof Error ? `${e.name}: ${e.message}` : String(e),
+      })
     }
   }
 
@@ -68,6 +74,7 @@ export default function DocumentPage() {
           <div className="card" style={{ textAlign: 'center', padding: '26px 18px' }}>
             <Icon name="s-warn" size={44} style={{ color: 'var(--amber)' }} />
             <p style={{ fontSize: 19, fontWeight: 800, marginTop: 10, lineHeight: 1.5 }}>{step.message}</p>
+            {step.detail && <p style={{ fontSize: 13, color: 'var(--ink-2)', marginTop: 10, wordBreak: 'break-all' }}>오류 내용: {step.detail}</p>}
           </div>
           <button className="btn btn-pink" style={{ marginTop: 16 }} onClick={restart}>
             다시 하기
