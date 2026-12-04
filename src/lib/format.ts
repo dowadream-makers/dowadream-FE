@@ -35,3 +35,24 @@ export function kakaoRouteUrl(
   if (!from) return `https://map.kakao.com/link/to/${to}`
   return `https://map.kakao.com/link/by/${mode}/${encodeURIComponent('내 위치')},${from.lat},${from.lng}/${to}`
 }
+
+/** 휴대폰 종류. 네이버지도 앱을 여는 방법이 다르다. */
+export function mobileOS(ua = navigator.userAgent): 'android' | 'ios' | null {
+  if (/Android/i.test(ua)) return 'android'
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios'
+  return null
+}
+
+/**
+ * 네이버지도 앱 길찾기 링크(URL Scheme, 키 발급 필요 없음).
+ * 출발지를 빼면 앱이 휴대폰의 현재 위치에서 출발한다.
+ * 안드로이드는 intent:// 로 열어 앱이 없으면 Play 스토어로 간다.
+ * 근거: 네이버 클라우드 플랫폼 「Maps URL Scheme」 가이드.
+ */
+export function naverRouteUrl(mode: 'walk' | 'public', name: string, lat: number, lng: number, os: 'android' | 'ios'): string {
+  const q = `dlat=${lat}&dlng=${lng}&dname=${encodeURIComponent(name)}&appname=${encodeURIComponent(location.origin)}`
+  if (os === 'ios') return `nmap://route/${mode}?${q}`
+  return `intent://route/${mode}?${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end`
+}
+
+export const NAVER_MAP_APP_STORE = 'https://apps.apple.com/kr/app/id311867728'

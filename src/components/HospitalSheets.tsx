@@ -1,5 +1,6 @@
 import type { Hospital } from '../api/types'
-import { formatDistance, kakaoRouteUrl, walkMinutes } from '../lib/format'
+import type { MouseEvent } from 'react'
+import { formatDistance, kakaoRouteUrl, mobileOS, NAVER_MAP_APP_STORE, naverRouteUrl, walkMinutes } from '../lib/format'
 import Icon from './Icon'
 import { Sheet } from './Overlay'
 
@@ -37,10 +38,25 @@ export function CallSheet({ hospital, symptom, onClose }: { hospital: Hospital; 
   )
 }
 
-/** 10 길찾기 (카카오맵으로 넘김) */
+/** 아이폰: 네이버지도 앱을 열고, 1.5초 안에 화면이 안 넘어가면(앱 없음) 앱스토어로 보낸다. */
+function openOnIOS(e: MouseEvent<HTMLAnchorElement>) {
+  e.preventDefault()
+  const started = Date.now()
+  window.location.href = e.currentTarget.href
+  setTimeout(() => {
+    if (!document.hidden && Date.now() - started < 2000) window.location.href = NAVER_MAP_APP_STORE
+  }, 1500)
+}
+
+/** 10 길찾기 (휴대폰은 네이버지도 앱, PC는 카카오맵 웹으로 넘김) */
 export function RouteSheet({ hospital, from, onClose }: { hospital: Hospital; from?: { lat: number; lng: number }; onClose: () => void }) {
   const { name, lat, lng, distanceM } = hospital
   if (lat == null || lng == null) return null
+  const os = mobileOS()
+  const link = (mode: 'walk' | 'traffic') =>
+    os
+      ? { href: naverRouteUrl(mode === 'walk' ? 'walk' : 'public', name, lat, lng, os), onClick: os === 'ios' ? openOnIOS : undefined }
+      : { href: kakaoRouteUrl(mode, name, lat, lng, from), target: '_blank', rel: 'noreferrer' }
   return (
     <Sheet title="어떻게 가실까요?" onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 16px' }}>
@@ -54,18 +70,18 @@ export function RouteSheet({ hospital, from, onClose }: { hospital: Hospital; fr
           )}
         </div>
       </div>
-      <a className="btn btn-pink btn-main" style={{ minHeight: 72, fontSize: 21 }} href={kakaoRouteUrl('walk', name, lat, lng, from)} target="_blank" rel="noreferrer">
+      <a className="btn btn-pink btn-main" style={{ minHeight: 72, fontSize: 21 }} {...link('walk')}>
         <Icon name="walk" size={30} />
         걸어서 가기
         {distanceM != null && <span style={{ marginLeft: 'auto', fontSize: 17, opacity: 0.9 }}>약 {walkMinutes(distanceM)}분</span>}
       </a>
-      <a className="btn btn-teal btn-main" style={{ minHeight: 72, fontSize: 21, marginTop: 12 }} href={kakaoRouteUrl('traffic', name, lat, lng, from)} target="_blank" rel="noreferrer">
+      <a className="btn btn-teal btn-main" style={{ minHeight: 72, fontSize: 21, marginTop: 12 }} {...link('traffic')}>
         <Icon name="bus" size={30} />
         버스·지하철
       </a>
       <p className="note" style={{ display: 'flex', alignItems: 'center', gap: 6, justifyContent: 'center', marginTop: 14 }}>
         <Icon name="ext" size={16} />
-        카카오맵이 열려요
+        {os ? '네이버지도 앱이 열려요' : '카카오맵이 열려요'}
       </p>
     </Sheet>
   )
