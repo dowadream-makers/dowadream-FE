@@ -6,6 +6,7 @@ export const KEYS = {
   largeText: 'dowadream.largeText',
   region: 'dowadream.region',
   login: 'dowadream.login',
+  adminToken: 'dowadream.adminToken',
 } as const
 
 const listeners = new Set<() => void>()

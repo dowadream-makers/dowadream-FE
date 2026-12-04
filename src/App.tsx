@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Route, Routes, useLocation as useRouterLocation } from 'react-router'
 import { KEYS, useStored } from './lib/storage'
+import AdminPage from './pages/AdminPage'
 import DocumentPage from './pages/DocumentPage'
 import EmergencyPage from './pages/EmergencyPage'
 import FindIdPage from './pages/FindIdPage'
@@ -43,6 +44,7 @@ export default function App() {
       <Route path="find-password" element={<FindPasswordPage />} />
       <Route path="document" element={<DocumentPage />} /> {/* 16 */}
       <Route path="help" element={<HelpPage />} /> {/* 17 */}
+      <Route path="admin" element={<AdminPage />} />
       <Route path="*" element={<HomePage />} />
     </Routes>
   )

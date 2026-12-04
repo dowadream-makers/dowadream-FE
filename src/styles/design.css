@@ -199,3 +199,33 @@ button.row:last-child{border-bottom:0}
 .steps{display:flex;gap:6px;margin:4px 0 6px}
 .steps span{flex:1;height:6px;border-radius:3px;background:var(--line)}
 .steps span.on{background:var(--teal)}
+
+/* ---------- 관리자 페이지 (/admin) : PC 화면 기준, 앱과 같은 색 ---------- */
+.admin{min-height:100dvh;background:var(--cream);color:var(--ink);font-size:15px}
+.admin-login{display:grid;place-items:center;padding:20px}
+.admin-login form{width:100%;max-width:400px}
+.admin-head{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px 24px;background:#fff;border-bottom:1px solid var(--line)}
+.admin-head .brand{font-size:21px}
+.admin-tabs{display:flex;gap:6px;background:#F7EEF2;border-radius:14px;padding:4px}
+.admin-tabs button{border:0;background:transparent;border-radius:11px;padding:8px 16px;font-weight:800;color:var(--ink-2)}
+.admin-tabs button[aria-pressed=true]{background:#fff;color:var(--pink-ink);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.admin-head>.admin-link{margin-left:auto}
+.admin-main{max-width:1200px;margin:0 auto;padding:20px 24px 40px}
+.admin-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.admin-stat{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:12px 14px}
+.admin-stat b{font-size:22px;font-weight:900}
+.admin-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.admin-input{height:40px;border-radius:12px;border:2px solid var(--line);background:#fff;padding:0 12px;font:inherit;min-width:0}
+.admin-tools .admin-input{flex:1;max-width:360px}
+.admin-num{width:80px}
+.admin-check{display:flex;align-items:center;gap:6px;font-weight:700}
+.admin-table-wrap{background:#fff;border-radius:18px;box-shadow:var(--shadow);overflow-x:auto}
+.admin-table{width:100%;border-collapse:collapse;min-width:760px}
+.admin-table th{text-align:left;font-size:13px;color:var(--ink-2);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.admin-table td{padding:10px 14px;border-bottom:1px solid #F7EEF2;vertical-align:top}
+.admin-dim td{color:#9A9A9A}
+.admin-inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.admin-btn{height:40px;border:0;border-radius:12px;background:var(--teal);color:#fff;font-weight:800;padding:0 14px}
+.admin-btn:disabled{opacity:.45}
+.admin-link{border:0;background:none;color:var(--teal-ink);font-weight:800;padding:6px 4px}
+.admin-danger{color:var(--red-ink)}

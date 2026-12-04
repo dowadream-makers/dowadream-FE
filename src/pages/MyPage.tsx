@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { updateNickname } from '../api/auth'
+import { errorMessage } from '../api/client'
+import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
@@ -10,7 +13,26 @@ const PROVIDER_NAMES = { local: '아이디', kakao: '카카오', naver: '네이�
 
 /** 13 내 정보 · 15 내 정보(로그인 후) */
 export default function MyPage() {
-  const { loggedIn, info, logout } = useLogin()
+  const { loggedIn, info, login, logout } = useLogin()
+  const [editing, setEditing] = useState(false)
+  const [nickname, setNickname] = useState('')
+  const [nickError, setNickError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const saveNickname = async () => {
+    if (!info) return
+    setSaving(true)
+    setNickError(null)
+    try {
+      const me = await updateNickname(info.token, nickname.trim())
+      login({ ...info, nickname: me.nickname })
+      setEditing(false)
+    } catch (e) {
+      setNickError(errorMessage(e))
+    } finally {
+      setSaving(false)
+    }
+  }
   const [region] = useRegion()
   const [regionOpen, setRegionOpen] = useState(false)
 
@@ -30,13 +52,45 @@ export default function MyPage() {
               <div className="round-ic" style={{ background: 'var(--blush)', width: 60, height: 60, margin: 0 }}>
                 <Icon name="user" size={32} style={{ color: 'var(--pink)' }} />
               </div>
-              <div>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 21, fontWeight: 900 }}>{info?.nickname ?? '도와드림 이용자'}님</div>
                 <div className="pill pill-blush" style={{ marginTop: 4 }}>
                   {info && PROVIDER_NAMES[info.provider]}로 로그인
                 </div>
               </div>
+              {!editing && (
+                <button
+                  className="field-btn"
+                  onClick={() => {
+                    setNickname(info?.nickname ?? '')
+                    setNickError(null)
+                    setEditing(true)
+                  }}
+                >
+                  이름 바꾸기
+                </button>
+              )}
             </div>
+            {editing && (
+              <div className="card" style={{ marginTop: 14 }}>
+                <FormField
+                  label="앱에서 부를 이름"
+                  value={nickname}
+                  onChange={setNickname}
+                  maxLength={20}
+                  hint="20자까지 넣을 수 있어요."
+                  error={nickError}
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+                  <button className="btn btn-line btn-sm" onClick={() => setEditing(false)}>
+                    취소
+                  </button>
+                  <button className="btn btn-pink btn-sm" disabled={saving || !nickname.trim()} onClick={saveNickname}>
+                    {saving ? '저장 중…' : '저장'}
+                  </button>
+                </div>
+              </div>
+            )}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 14 }}>
               <Link to="/hospitals?tab=fav" className="tile" style={{ height: 120 }}>
                 <Icon name="star" size={34} style={{ color: 'var(--pink)' }} />

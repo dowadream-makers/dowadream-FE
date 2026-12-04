@@ -1,0 +1,70 @@
+import { ApiError, BASE_URL } from './client'
+import type { ApiErrorBody, Waiting } from './types'
+
+// 관리자 페이지(/admin) API. 운영자 토큰(12시간)은 회원 토큰과 따로 쓴다 (백엔드 docs/admin.md)
+
+export type AdminMember = {
+  id: number
+  nickname: string
+  provider: 'LOCAL' | 'GOOGLE' | 'KAKAO' | 'NAVER'
+  loginId: string | null
+  email: string | null
+  createdAt: string
+  lastSeenAt: string | null
+  deletedAt: string | null
+}
+
+export type AdminHospital = {
+  id: number
+  name: string
+  typeName: string | null
+  address: string | null
+  doctorTotal: number | null
+  avgConsultMin: number
+  adminWaiting: number | null
+  adminUpdatedAt: string | null
+  sensorWaiting: number | null
+  sensorUpdatedAt: string | null
+  waiting: Waiting | null
+}
+
+async function request<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers: {
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
+  }
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as ApiErrorBody | null
+    throw new ApiError(res.status, err?.code ?? 'UNKNOWN', err?.message?.replace(/^\w+: /, '') ?? '요청을 처리하지 못했어요.')
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T
+}
+
+export const adminLogin = (loginId: string, password: string) =>
+  request<{ token: string }>('POST', '/api/admin/login', null, { loginId, password })
+
+export const fetchAdminMembers = (token: string, q: string, includeDeleted: boolean) =>
+  request<AdminMember[]>('GET', `/api/admin/members?q=${encodeURIComponent(q)}&includeDeleted=${includeDeleted}`, token)
+
+export const renameMember = (token: string, id: number, nickname: string) =>
+  request<AdminMember>('PUT', `/api/admin/members/${id}/nickname`, token, { nickname })
+
+export const withdrawMember = (token: string, id: number) => request<void>('DELETE', `/api/admin/members/${id}`, token)
+
+export const fetchAdminHospitals = (token: string, q: string) =>
+  request<AdminHospital[]>('GET', `/api/admin/hospitals?q=${encodeURIComponent(q)}`, token)
+
+export const setHospitalWaiting = (token: string, id: number, people: number | null) =>
+  request<AdminHospital>('PUT', `/api/admin/hospitals/${id}/waiting`, token, { people })
+
+export const setConsultMinutes = (token: string, id: number, avgConsultMin: number) =>
+  request<AdminHospital>('PUT', `/api/admin/hospitals/${id}/consult-minutes`, token, { avgConsultMin })

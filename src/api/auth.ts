@@ -75,3 +75,18 @@ export const sendResetCode = (loginId: string, email: string) =>
 
 export const resetPassword = (body: { loginId: string; email: string; code: string; newPassword: string }) =>
   post<void>('/api/auth/password-reset', body, '비밀번호를 바꾸지 못했어요.')
+
+export async function updateNickname(token: string, nickname: string): Promise<Me> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/api/me/nickname`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ nickname }),
+    })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
+  }
+  if (!res.ok) return failed(res, '닉네임을 바꾸지 못했어요.')
+  return res.json() as Promise<Me>
+}
