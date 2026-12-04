@@ -1,6 +1,6 @@
 # 도와드림 프론트엔드
 
-노원구 어르신용 병원 찾기 웹앱 「도와드림」의 화면입니다. React + Vite + TypeScript로 만들고 Cloudflare Pages에 배포합니다(https://stdiodh.cloud).
+노원구 어르신용 병원 찾기 웹앱 「도와드림」의 화면입니다. React + Vite + TypeScript로 만들고 Firebase Hosting에 올립니다(https://dowadream-makers.web.app).
 화면은 **최종 디자인 시안(v10, 피그마와 같은 18장)을 그대로** 옮겼습니다.
 
 ## 실행
@@ -69,8 +69,8 @@ src/
 2. 같은 클래스(`btn btn-pink`, `h-card`, `wait`…)를 쓰고, 색은 `var(--pink)` 같은 변수만 씁니다.
 3. 새 아이콘이 필요하면 `public/icons.svg`에 `<symbol id="...">`를 추가합니다.
 
-## 배포 (Cloudflare Pages)
+## 배포 (Firebase Hosting)
 
-- 이 저장소를 Cloudflare Pages에 Git으로 연결했습니다. 빌드 명령 `npm run build`, 출력 폴더 `dist`.
-- 환경변수 `VITE_API_BASE_URL` = `https://api.stdiodh.cloud` (맥미니 백엔드)
-- main에 push하면 자동 배포됩니다. `404.html`이 없으면 Pages가 모든 주소에 `index.html`을 주므로 `/hospitals/1` 같은 주소로 바로 들어와도 화면이 뜹니다.
+- 설정 파일: `firebase.json`(출력 폴더 `dist`, 모든 주소를 `index.html`로 돌려서 `/hospitals/1`로 바로 들어와도 화면이 뜸), `.firebaserc`(Firebase 프로젝트 `dowadream-makers`).
+- 운영 빌드에는 `VITE_API_BASE_URL=https://dowadream-api.stdiodh.cloud`를 넣습니다.
+- 서버의 `CORS_ALLOWED_ORIGINS`에 `https://dowadream-makers.web.app`이 들어 있어야 API를 부를 수 있습니다.
