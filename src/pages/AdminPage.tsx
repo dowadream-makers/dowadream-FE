@@ -124,7 +124,7 @@ function HospitalsTab({ token, onError }: TabProps) {
         <Stat label="장치" value={`${all.filter((h) => h.waiting?.source === 'SENSOR').length}곳`} />
       </div>
       <p className="note" style={{ margin: '0 0 12px' }}>
-        직원이 넣은 대기 인원은 30분 동안 앱에 보이고, 그 뒤엔 장치 값이나 "정보 없음(전국 평균 참고)"으로 돌아가요. 예상 시간 = 대기 인원 × 평균
+        직원이 넣은 대기 인원은 30분 동안 앱에 보이고, 그 뒤엔 장치 값이나 "정보 없음"으로 돌아가요. 예상 시간 = 대기 인원 × 평균
         진료시간 ÷ 의사 수 (5분 단위 올림).
       </p>
       <div className="admin-tools">

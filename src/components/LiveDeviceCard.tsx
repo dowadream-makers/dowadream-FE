@@ -22,7 +22,7 @@ export default function LiveDeviceCard() {
           {hospital.name}
           <Icon name="next" size={20} style={{ color: '#AAA' }} />
         </div>
-        <WaitBox waiting={hospital.waiting} />
+        <WaitBox waiting={hospital.waiting} emptyText="지금은 인원을 셀 수 없어요" />
         <div style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: device.online ? 'var(--teal-ink)' : 'var(--ink-2)' }}>
           {device.online ? '● 장치 연결됨' : '○ 장치 연결 끊김'}
           {device.lastSeenAt && ` · ${timeAgo(device.lastSeenAt)} 보고`}

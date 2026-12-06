@@ -27,31 +27,31 @@ export function People({ waiting, size }: { waiting: Waiting; size: number }) {
   )
 }
 
-// 대기 정보가 없을 때 보여 주는 참고값. 이 병원 실측이 아니라 전국 설문 평균이다.
-// 출처: 보건복지부·한국보건사회연구원 '2024 의료서비스 경험조사', 외래 접수 후 대기 평균 16.7분
-export const NATIONAL_AVG_WAIT = { minutes: 17, source: '2024 의료서비스 경험조사' }
-
-/** 병원 카드 안의 대기 상자 (06·07) */
-export function WaitBox({ waiting }: { waiting: Waiting | null }) {
+/** 병원 카드 안의 대기 상자 (06·07). 실제 값(장치·직원 입력)이 없으면 emptyText가 있을 때만 한 줄로 보여 준다 */
+export function WaitBox({ waiting, emptyText }: { waiting: Waiting | null; emptyText?: string }) {
+  if (!waiting) {
+    if (!emptyText) return null
+    return (
+      <div className="wait">
+        <div className="wait-l">
+          <LevelBadge waiting={null} />
+          <span className="muted" style={{ fontSize: 16, fontWeight: 700 }}>{emptyText}</span>
+        </div>
+      </div>
+    )
+  }
   return (
-    <div className={`wait${waiting?.level === 'FULL' ? ' full' : ''}`}>
+    <div className={`wait${waiting.level === 'FULL' ? ' full' : ''}`}>
       <div className="wait-l">
         <LevelBadge waiting={waiting} />
-        {waiting && <People waiting={waiting} size={24} />}
+        <People waiting={waiting} size={24} />
       </div>
-      {waiting && (
-        <div className="wait-r">
-          <div className="n">
-            {waiting.people}명<small>대기 중</small>
-          </div>
-          <div className="t">약 {waiting.minutes}분</div>
+      <div className="wait-r">
+        <div className="n">
+          {waiting.people}명<small>대기 중</small>
         </div>
-      )}
-      {!waiting && (
-        <div className="wait-r">
-          <div className="t">전국 평균 약 {NATIONAL_AVG_WAIT.minutes}분 (참고)</div>
-        </div>
-      )}
+        <div className="t">약 {waiting.minutes}분</div>
+      </div>
     </div>
   )
 }
