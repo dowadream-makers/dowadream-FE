@@ -49,7 +49,10 @@ export default function HospitalDetailPage() {
         }
       />
       <div className="content">
-        <h2 style={{ fontSize: 28, fontWeight: 900, letterSpacing: -0.5 }}>{h.name}</h2>
+        <h2 style={{ fontSize: 28, fontWeight: 900, letterSpacing: -0.5 }}>
+          {h.name}
+          {h.demo && <span className="pill pill-blush" style={{ marginLeft: 8, verticalAlign: 'middle' }}>시연</span>}
+        </h2>
         <HospitalSub h={h} style={{ fontSize: 18, margin: '4px 0 16px' }} />
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -106,7 +109,11 @@ export default function HospitalDetailPage() {
           </dl>
         </div>
         <p className="note" style={{ marginTop: 12 }}>
-          {h.demo ? '시연용 가상 병원이에요.' : '자료: 건강보험심사평가원, 국립중앙의료원'}
+          {h.demo
+            ? h.waiting?.source === 'SENSOR'
+              ? '시연용 병원이에요. 대기 인원은 대기실 출입 감지 장치가 센 값이에요.'
+              : '시연용 가상 병원이에요.'
+            : '자료: 건강보험심사평가원, 국립중앙의료원'}
         </p>
       </div>
       <div className="bottom-bar" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
