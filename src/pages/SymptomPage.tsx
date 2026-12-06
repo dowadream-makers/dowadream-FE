@@ -6,6 +6,7 @@ import type { Symptom } from '../api/types'
 import Icon from '../components/Icon'
 import { Modal, SoonSheet } from '../components/Overlay'
 import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
+import { SYMPTOM_GUIDES } from '../lib/symptomGuide'
 
 /** 03 증상 선택 · 04 증상 더 보기 · 05 확인 경고 */
 export default function SymptomPage() {
@@ -68,6 +69,7 @@ export default function SymptomPage() {
               하나를 골라 주세요. 빨간 증상은 119 안내로 가요.
             </p>
             <div className="chips">{featured.map(chip)}</div>
+            {picked && <GuideCard symptom={picked} />}
             <button className="btn btn-line btn-sm" style={{ marginTop: 12 }} onClick={() => setMore(true)}>
               다른 증상 더 보기 ▾
             </button>
@@ -97,6 +99,7 @@ export default function SymptomPage() {
               </div>
             ))}
             {categories.length === 0 && <p className="state">찾는 증상이 없어요.</p>}
+            {picked && <GuideCard symptom={picked} />}
           </>
         )}
       </div>
@@ -144,5 +147,59 @@ export default function SymptomPage() {
         </Modal>
       )}
     </Screen>
+  )
+}
+
+/** 고른 증상의 참고 안내: 의심할 수 있는 경우 → 진료과 → 미루면 안 되는 증상. 진단이 아님 */
+function GuideCard({ symptom }: { symptom: Symptom }) {
+  const g = SYMPTOM_GUIDES[symptom.name]
+  if (!g) return null
+  return (
+    <section className="card" style={{ marginTop: 16 }} aria-live="polite">
+      <div style={{ fontSize: 19, fontWeight: 900 }}>
+        <Icon name="steth" size={22} style={{ verticalAlign: -4, marginRight: 6, color: 'var(--teal)' }} />
+        이런 경우일 수 있어요
+      </div>
+      <ul style={{ margin: '8px 0 0', paddingLeft: 22, fontSize: 18, fontWeight: 700, lineHeight: 1.6 }}>
+        {g.maybe.map((m) => (
+          <li key={m}>{m}</li>
+        ))}
+      </ul>
+      {symptom.deptName && (
+        <div className="tip" style={{ marginTop: 12, fontSize: 18 }}>
+          <Icon name="dept" size={22} style={{ flex: 'none' }} />
+          <span>
+            <b>{symptom.deptName}</b>에 가 보세요
+          </span>
+        </div>
+      )}
+      <p className="note" style={{ marginTop: 8, fontSize: 17 }}>
+        {g.when}
+      </p>
+      <div style={{ marginTop: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--red-soft)', color: 'var(--red-ink)' }}>
+        <div style={{ fontSize: 17, fontWeight: 900 }}>이럴 땐 미루지 말고 진료받으세요</div>
+        <ul style={{ margin: '6px 0 0', paddingLeft: 20, fontSize: 17, fontWeight: 700, lineHeight: 1.55 }}>
+          {g.urgent.map((u) => (
+            <li key={u}>{u}</li>
+          ))}
+        </ul>
+        <Link to="/emergency" style={{ display: 'block', marginTop: 8, fontSize: 16, fontWeight: 800, color: 'var(--red-ink)' }}>
+          숨쉬기 힘들거나 쓰러질 것 같으면 119 ›
+        </Link>
+      </div>
+      <p className="note" style={{ marginTop: 10, fontSize: 15 }}>
+        참고 안내예요. 정확한 진단은 의사가 해요.
+        <br />
+        출처:{' '}
+        {g.sources.map((s, i) => (
+          <span key={s.url}>
+            {i > 0 && ', '}
+            <a href={s.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
+              {s.title}
+            </a>
+          </span>
+        ))}
+      </p>
+    </section>
   )
 }
