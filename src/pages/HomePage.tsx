@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import Icon from '../components/Icon'
+import LiveDeviceCard from '../components/LiveDeviceCard'
 import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
@@ -47,6 +48,7 @@ export default function HomePage() {
             <Icon name="next" size={26} className="chev" />
           </Link>
         </div>
+        <LiveDeviceCard />
         <div className="sec-h">
           빠른 확인 <Icon name="spark" size={22} style={{ color: 'var(--teal)', transform: 'rotate(15deg)' }} />
         </div>

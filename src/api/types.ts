@@ -42,3 +42,13 @@ export interface ApiErrorBody {
   path: string
   timestamp: string
 }
+
+// GET /api/devices/{id}/status (시연 장치 현황, 로그인 없이)
+export interface DeviceStatus {
+  deviceId: string
+  mode: 'NORMAL' | 'DEMO'
+  hospitalId: number
+  hospitalName: string
+  lastSeenAt: string | null
+  online: boolean // 마지막 보고 3분 이내
+}

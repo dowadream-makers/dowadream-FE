@@ -27,10 +27,11 @@ export function useHospitals(filter: HospitalFilter, coords: Coords, enabled = t
   })
 }
 
-export function useHospital(id: string, coords: Coords) {
+export function useHospital(id: string, coords: Coords, refetchMs = REFRESH_MS, enabled = true) {
   return useQuery({
     queryKey: ['hospital', id, coords.lat, coords.lng],
     queryFn: () => getJson<Hospital>(`/api/hospitals/${id}`, { lat: coords.lat, lng: coords.lng }),
-    refetchInterval: REFRESH_MS,
+    refetchInterval: refetchMs,
+    enabled,
   })
 }
