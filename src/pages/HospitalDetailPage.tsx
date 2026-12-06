@@ -75,9 +75,17 @@ export default function HospitalDetailPage() {
               </div>
             </>
           ) : (
-            <div className="muted" style={{ fontSize: 18, fontWeight: 700, marginTop: 14 }}>
-              지금은 대기 정보가 없어요. 병원에 전화로 물어보세요.
-            </div>
+            <>
+              <div style={{ fontSize: 19, fontWeight: 800, marginTop: 14, lineHeight: 1.45 }}>
+                보통 병원에서는 <b>17분쯤</b> 기다려요.
+              </div>
+              <div className="muted" style={{ fontSize: 17, fontWeight: 700, marginTop: 6, lineHeight: 1.45 }}>
+                이 병원의 지금 대기 인원은 몰라요. 정확한 건 병원에 전화로 물어보세요.
+              </div>
+              <div className="note" style={{ marginTop: 6 }}>
+                전국 평균 (2024 의료서비스 경험조사)
+              </div>
+            </>
           )}
         </div>
         <div className="card" style={{ marginTop: 14, padding: '6px 18px' }}>
