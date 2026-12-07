@@ -10,6 +10,17 @@ export type DocumentExplain = {
   model: string
   /** 사진으로 보냈을 때만: AI가 사진에서 옮겨 적은 글자 */
   text?: string | null
+  /** 문서 속 약 이름을 식약처 허가 목록과 맞춘 결과. 서버가 목록을 아직 못 받았거나 옛 서버면 없음 */
+  drugs?: DrugCheck[]
+  /** AI 글에는 있는데 원문에서 못 찾은 약 이름 */
+  unverifiedDrugs?: string[]
+}
+
+export type DrugCheck = {
+  name: string
+  /** CONFIRMED 목록에 있음, CANCELLED 허가 취소, SIMILAR 비슷한 이름만 있음, NOT_FOUND 목록에 없음 */
+  status: 'CONFIRMED' | 'CANCELLED' | 'SIMILAR' | 'NOT_FOUND'
+  suggestions: string[]
 }
 
 /** 서버에 로컬 AI가 켜져 있을 때만 'AI로 더 쉽게' 버튼을 보여 줌 */

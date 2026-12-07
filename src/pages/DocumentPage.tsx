@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { explainDocument, explainDocumentImageStream, useDocumentAi, type DocumentExplain } from '../api/documents'
+import { explainDocument, explainDocumentImageStream, useDocumentAi, type DocumentExplain, type DrugCheck } from '../api/documents'
 import Icon from '../components/Icon'
 import { Sheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
@@ -312,6 +312,7 @@ function ResultView({
               {ai.data.unverifiedNumbers.length > 0 && (
                 <p className="form-err">원문에서 찾지 못한 숫자가 있어요({ai.data.unverifiedNumbers.join(', ')}). 원래 문서와 꼭 비교해 보세요.</p>
               )}
+              <DrugChecks drugs={ai.data.drugs ?? []} unverified={ai.data.unverifiedDrugs ?? []} />
               <p className="note" style={{ marginTop: 8 }}>AI가 틀릴 수 있어요. 날짜·돈·약은 원래 문서로 다시 확인하세요.</p>
             </>
           )}
@@ -489,5 +490,47 @@ function LoginNeeded() {
         홈으로
       </button>
     </Sheet>
+  )
+}
+
+const DRUG_TEXT: Record<DrugCheck['status'], { badge: string; cls: string; say: (d: DrugCheck) => string }> = {
+  CONFIRMED: { badge: '확인됨', cls: 'b-free', say: () => '식약처에 등록된 약이에요.' },
+  SIMILAR: {
+    badge: '확인 필요',
+    cls: 'b-mid',
+    say: (d) => `같은 이름의 약이 없어요. 글자가 잘못 읽혔을 수 있어요. 혹시 ${d.suggestions.join(', ')}인가요?`,
+  },
+  NOT_FOUND: { badge: '확인 필요', cls: 'b-mid', say: () => '식약처 의약품 목록에서 찾지 못했어요. 약 봉투나 약국에 확인하세요.' },
+  CANCELLED: { badge: '주의', cls: 'b-full', say: () => '허가가 취소된 약 이름이에요. 약국에 꼭 확인하세요.' },
+}
+
+/** 약 이름 확인: 서버가 식약처 허가 목록과 맞춰 본 결과 (AI가 아니라 서버 규칙이 판정) */
+function DrugChecks({ drugs, unverified }: { drugs: DrugCheck[]; unverified: string[] }) {
+  if (drugs.length === 0 && unverified.length === 0) return null
+  return (
+    <div style={{ marginTop: 14 }}>
+      {drugs.length > 0 && (
+        <>
+          <p className="sec-h" style={{ margin: 0 }}>약 이름 확인</p>
+          <ul style={{ listStyle: 'none', marginTop: 8 }}>
+            {drugs.map((d) => {
+              const t = DRUG_TEXT[d.status]
+              return (
+                <li key={d.name} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 8 }}>
+                  <span className={`badge ${t.cls}`} style={{ flex: 'none' }}>{t.badge}</span>
+                  <span style={{ fontSize: 17, lineHeight: 1.5, wordBreak: 'keep-all' }}>
+                    <b>{d.name}</b> {t.say(d)}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+      {unverified.length > 0 && (
+        <p className="form-err">원래 문서에 없는 약 이름이 있어요({unverified.join(', ')}). AI가 잘못 쓴 것일 수 있어요.</p>
+      )}
+      {drugs.length > 0 && <p className="note" style={{ marginTop: 6 }}>약 목록 출처: 식품의약품안전처</p>}
+    </div>
   )
 }
