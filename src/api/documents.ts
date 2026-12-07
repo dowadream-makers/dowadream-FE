@@ -44,13 +44,14 @@ export function explainDocumentImage(imageBase64: string, token: string): Promis
 }
 
 /**
- * 사진 풀이를 나오는 대로 받기. onProgress로 AI가 지금까지 옮겨 적은 글자와 단계(읽는 중/요약 중)를 넘김.
+ * 사진 풀이를 나오는 대로 받기. onProgress로 AI가 지금까지 옮겨 적은 글자, 단계(읽는 중/요약 중), 만들어지는 중인 요약을 넘김.
+ * 서버는 두 단계라 읽기 JSON({"text":..}) 다음에 풀이 JSON({"summary":..})이 이어서 옴.
  * 서버가 아직 이 주소를 모르면(배포 전) 한 번에 받는 방식으로.
  */
 export async function explainDocumentImageStream(
   imageBase64: string,
   token: string,
-  onProgress: (readText: string, summarizing: boolean) => void,
+  onProgress: (readText: string, summarizing: boolean, summary: string) => void,
 ): Promise<DocumentExplain> {
   let res: Response
   try {
@@ -84,16 +85,16 @@ export async function explainDocumentImageStream(
       if (ev.error) throw new ApiError(ev.error.status, 'STREAM', ev.error.message)
       if (ev.delta) {
         answer += ev.delta
-        onProgress(partialText(answer), answer.includes('"summary"'))
+        onProgress(partialField(answer, 'text'), answer.includes('"summary"'), partialField(answer, 'summary'))
       }
     }
   }
   throw new ApiError(0, 'NETWORK', '연결이 끊겼어요. 다시 해 주세요.')
 }
 
-/** 아직 다 오지 않은 JSON에서 "text" 값만 꺼냄 (예: {"text":"어르신 건강\n반드시 → 어르신 건강⏎반드시) */
-function partialText(answer: string): string {
-  const m = answer.match(/"text"\s*:\s*"((?:[^"\\]|\\.)*)/)
+/** 아직 다 오지 않은 JSON에서 한 값만 꺼냄 (예: {"text":"어르신 건강\n반드시 → 어르신 건강⏎반드시) */
+function partialField(answer: string, key: 'text' | 'summary'): string {
+  const m = answer.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)`))
   if (!m) return ''
   try {
     return JSON.parse(`"${m[1].replace(/\\$/, '')}"`) as string

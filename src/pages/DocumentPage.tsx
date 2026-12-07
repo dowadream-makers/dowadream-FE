@@ -11,7 +11,7 @@ import { useLogin } from '../lib/storage'
 
 type Step =
   | { kind: 'start' }
-  | { kind: 'reading'; message: string; ratio?: number; preview?: string }
+  | { kind: 'reading'; message: string; ratio?: number; preview?: string; summary?: string }
   | { kind: 'result'; text: string; confidence: number; ai?: DocumentExplain; notice?: string }
   | { kind: 'error'; message: string; detail?: string }
 
@@ -29,11 +29,12 @@ export default function DocumentPage() {
   const readWithAi = async (file: File): Promise<boolean> => {
     setStep({ kind: 'reading', message: 'AI가 사진을 살펴보고 있어요', preview: '' })
     try {
-      const ai = await explainDocumentImageStream(await toJpegBase64(file), login.info?.token ?? '', (readText, summarizing) =>
+      const ai = await explainDocumentImageStream(await toJpegBase64(file), login.info?.token ?? '', (readText, summarizing, summary) =>
         setStep({
           kind: 'reading',
           message: summarizing ? '다 읽었어요. 핵심만 추리고 있어요' : readText ? 'AI가 사진 속 글자를 읽고 있어요' : 'AI가 사진을 살펴보고 있어요',
           preview: readText,
+          summary,
         }),
       )
       setStep({ kind: 'result', text: ai.text ?? '', confidence: 100, ai })
@@ -104,11 +105,17 @@ export default function DocumentPage() {
               ratio={step.ratio}
               hint={
                 step.preview !== undefined
-                  ? '보통 20~50초 걸려요. 글이 많은 문서일수록 더 걸려요. 화면을 끄지 말고 기다려 주세요.'
+                  ? '보통 10~30초 걸려요. 글이 많은 문서일수록 더 걸려요. 화면을 끄지 말고 기다려 주세요.'
                   : '보통 10~30초 걸려요. 화면을 끄지 말고 기다려 주세요.'
               }
             />
-            {step.preview && (
+            {/* 요약이 만들어지기 시작하면 읽은 글자 대신 요약을 먼저 보여 줌 (다 끝나기 전에 핵심을 읽을 수 있게) */}
+            {step.summary ? (
+              <div className="doc-live" aria-live="off">
+                <p className="doc-live-h">AI 핵심 요약 (만드는 중)</p>
+                <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'keep-all' }}>{step.summary}</p>
+              </div>
+            ) : step.preview && (
               <div className="doc-live" aria-live="off">
                 <p className="doc-live-h">AI가 읽은 글자</p>
                 <pre>{step.preview.split('\n').slice(-8).join('\n')}</pre>
