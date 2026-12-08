@@ -358,3 +358,11 @@ button.row:last-child{border-bottom:0}
 }
 .admin-bar{height:10px;border-radius:5px;background:#F7EEF2;overflow:hidden;margin-top:5px}
 .admin-bar i{display:block;height:100%;background:var(--teal);border-radius:5px}
+.help-sub{font-size:16px;font-weight:800;color:var(--teal-ink);margin:12px 0 6px}
+.help-other{width:100%;margin-top:10px;justify-content:center}
+.help-memos{display:flex;flex-direction:column;gap:8px}
+.help-memos .chip{min-height:52px;font-size:17px;text-align:left;padding:8px 14px}
+.voice-btn{display:inline-flex;align-items:center;gap:6px;margin-top:8px;min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--teal);background:#fff;color:var(--teal-ink);font-size:16px;font-weight:800}
+.voice-btn.on{background:var(--teal);color:#fff}
+.help-more{margin-top:18px}
+.help-more summary{font-size:17px;font-weight:800;color:var(--ink-2);cursor:pointer;min-height:40px}

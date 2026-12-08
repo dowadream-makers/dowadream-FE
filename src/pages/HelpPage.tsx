@@ -22,11 +22,13 @@ import {
   type HelpRole,
   type SchoolLevel,
 } from '../api/help'
+import { useHospitals } from '../api/hospitals'
 import Icon from '../components/Icon'
+import VoiceButton from '../components/VoiceButton'
 import { AppBar, FontButton, Screen } from '../components/Screen'
-import { formatDistance } from '../lib/format'
-import { useLocation } from '../lib/location'
-import { useLogin } from '../lib/storage'
+import { formatDistance, mobileOS, naverRouteUrl, naverWebRouteUrl } from '../lib/format'
+import { DEFAULT_COORDS, useLocation } from '../lib/location'
+import { useFavorites, useLogin } from '../lib/storage'
 
 const KINDS: { kind: HelpKind; icon: string; label: string }[] = [
   { kind: 'HOSPITAL', icon: 'hosp', label: '병원 동행' },
@@ -241,6 +243,46 @@ function RoleChoose({
 }
 
 // ── 어르신 ──
+// 12/8 사용자: 어르신이 글자를 칠 수 있다고 생각하면 안 됨 → 만날 곳·필요한 도움은 누르기만 하면 되게, 글자는 말로도 입력
+
+/** 노원구 지하철역 (만날 곳 보기) */
+const STATIONS = [
+  '노원역',
+  '상계역',
+  '중계역',
+  '하계역',
+  '공릉역',
+  '태릉입구역',
+  '월계역',
+  '광운대역',
+  '석계역',
+  '마들역',
+  '수락산역',
+  '불암산역',
+  '화랑대역',
+]
+
+/** 도움 종류별로 고를 수 있는 문장 (여러 개 고를 수 있음) */
+const MEMO_CHOICES: Record<HelpKind, string[]> = {
+  HOSPITAL: ['진료 접수를 도와주세요', '진료실까지 같이 가 주세요', '약국에서 약 받는 것까지 도와주세요', '끝나고 집까지 같이 와 주세요'],
+  PAPER: ['주민센터에서 서류 떼는 걸 도와주세요', '무인 발급기 쓰는 법을 알려 주세요', '신청서 쓰는 걸 도와주세요'],
+  PHONE: [
+    '사진 보내는 법을 알려 주세요',
+    '카카오톡 쓰는 법을 알려 주세요',
+    '병원 예약 앱 쓰는 법을 알려 주세요',
+    '글자를 크게 하는 법을 알려 주세요',
+  ],
+  OTHER: ['장 보는 걸 도와주세요', '무거운 짐을 옮겨 주세요', '은행·우체국에 같이 가 주세요'],
+}
+const MEMO_COMMON = ['걸음이 불편해요. 천천히 가 주세요', '귀가 잘 안 들려요. 크게 말해 주세요']
+
+/** 만날 곳 고르기: here(지금 계신 곳), station, hospital(관심 병원 앞), center(주민센터), custom(직접·말로) */
+type PlacePick =
+  | { type: 'here' }
+  | { type: 'center' }
+  | { type: 'station'; name: string }
+  | { type: 'hospital'; name: string; lat: number | null; lng: number | null }
+  | { type: 'custom' }
 
 const DAYS = [0, 1, 2, 3]
 const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]
@@ -299,10 +341,13 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   const [day, setDay] = useState(1)
   const [hour, setHour] = useState(10)
   const [half, setHalf] = useState(false)
-  const [place, setPlace] = useState('')
-  const [nearMe, setNearMe] = useState(true)
+  const [pick, setPick] = useState<PlacePick | null>(null)
+  const [customPlace, setCustomPlace] = useState('')
   const [contact, setContact] = useState('')
-  const [memo, setMemo] = useState('')
+  const [memoPicks, setMemoPicks] = useState<string[]>([])
+  const [memoExtra, setMemoExtra] = useState('')
+  const fav = useFavorites()
+  const favHospitals = useHospitals({ ids: fav.ids }, DEFAULT_COORDS, fav.ids.length > 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [now] = useState(() => Date.now()) // 화면을 연 시각 기준
@@ -312,16 +357,40 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   meet.setHours(hour, half ? 30 : 0, 0, 0)
   const past = meet.getTime() < now
 
+  const place =
+    pick?.type === 'here'
+      ? '지금 계신 곳 (지도 위치)'
+      : pick?.type === 'center'
+        ? '동네 주민센터 앞'
+        : pick?.type === 'station' || pick?.type === 'hospital'
+          ? `${pick.name} 앞`
+          : pick?.type === 'custom'
+            ? customPlace.trim()
+            : ''
+  const memo = [...memoPicks, memoExtra.trim()].filter(Boolean).join('. ')
+  const toggleMemo = (m: string) => setMemoPicks((xs) => (xs.includes(m) ? xs.filter((x) => x !== m) : [...xs, m]))
+  const chooseKind = (k: HelpKind) => {
+    setKind(k)
+    setMemoPicks((xs) => xs.filter((x) => MEMO_COMMON.includes(x))) // 종류를 바꾸면 그 종류 문장만 지움
+  }
+
   const send = async () => {
     setBusy(true)
     setError(null)
-    const coords = nearMe ? await currentCoords() : null
+    // 병원 앞이면 병원 좌표, 그 밖에는 지금 위치(가까운 학생에게 먼저 보이게). '지금 계신 곳'은 위치가 꼭 필요
+    const coords =
+      pick?.type === 'hospital' && pick.lat !== null && pick.lng !== null ? { lat: pick.lat, lng: pick.lng } : await currentCoords()
+    if (pick?.type === 'here' && !coords) {
+      setError('위치를 알 수 없어요. 휴대폰 위치를 켜거나, 아래에서 만날 곳을 골라 주세요.')
+      setBusy(false)
+      return
+    }
     try {
       await createHelpRequest(token, {
         kind,
-        place: place.trim(),
+        place,
         meetAt: meet.toISOString(),
-        memo: memo.trim() || undefined,
+        memo: memo || undefined,
         contact: contact.trim() || undefined,
         ...(coords ?? {}),
       })
@@ -341,7 +410,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
           <button
             key={k.kind}
             className={`chip${kind === k.kind ? ' on' : ''}`}
-            onClick={() => setKind(k.kind)}
+            onClick={() => chooseKind(k.kind)}
             aria-pressed={kind === k.kind}
           >
             <Icon name={k.icon} size={22} style={kind === k.kind ? undefined : { color: 'var(--teal)' }} />
@@ -379,45 +448,115 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
         {past ? '이미 지난 시간이에요. 다른 시간을 골라 주세요.' : `${meetText(meet.toISOString())}에 만나요`}
       </p>
 
-      <label className="form-label" htmlFor="help-place" style={{ marginTop: 18 }}>
+      <div className="form-label" style={{ marginTop: 18 }}>
         어디서 만날까요?
-      </label>
-      <div className="field">
-        <Icon name="pin" size={20} style={{ color: 'var(--pink)', flex: 'none' }} />
-        <input id="help-place" value={place} maxLength={100} onChange={(e) => setPlace(e.target.value)} placeholder="예) 월계역 1번 출구" />
       </div>
-      <label className="terms-check" style={{ margin: '10px 0 0', fontSize: 16 }}>
-        <input type="checkbox" checked={nearMe} onChange={(e) => setNearMe(e.target.checked)} />
-        <span>지금 있는 곳 근처예요 (가까운 학생에게 먼저 보여요)</span>
-      </label>
-
-      <label className="form-label" htmlFor="help-contact" style={{ marginTop: 18 }}>
-        연락처 <span className="muted">(선택)</span>
-      </label>
-      <div className="field">
-        <Icon name="phone" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
-        <input
-          id="help-contact"
-          value={contact}
-          maxLength={30}
-          inputMode="tel"
-          onChange={(e) => setContact(e.target.value)}
-          placeholder="010-0000-0000"
-        />
+      <div className="chips">
+        <button className={`chip${pick?.type === 'here' ? ' on' : ''}`} onClick={() => setPick({ type: 'here' })}>
+          <Icon name="pin" size={22} style={pick?.type === 'here' ? undefined : { color: 'var(--pink)' }} />
+          지금 계신 곳
+        </button>
+        <button className={`chip${pick?.type === 'center' ? ' on' : ''}`} onClick={() => setPick({ type: 'center' })}>
+          <Icon name="doc" size={22} style={pick?.type === 'center' ? undefined : { color: 'var(--teal)' }} />
+          주민센터 앞
+        </button>
       </div>
-      <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요.</p>
+      {(favHospitals.data ?? []).length > 0 && (
+        <>
+          <p className="help-sub">관심 병원 앞</p>
+          <div className="help-memos">
+            {(favHospitals.data ?? []).map((h) => {
+              const on = pick?.type === 'hospital' && pick.name === h.name
+              return (
+                <button
+                  key={h.id}
+                  className={`chip${on ? ' on' : ''}`}
+                  onClick={() => setPick({ type: 'hospital', name: h.name, lat: h.lat, lng: h.lng })}
+                >
+                  {h.name}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+      <p className="help-sub">지하철역 앞</p>
+      <div className="help-hours">
+        {STATIONS.map((st) => {
+          const on = pick?.type === 'station' && pick.name === st
+          return (
+            <button key={st} className={`chip${on ? ' on' : ''}`} onClick={() => setPick({ type: 'station', name: st })}>
+              {st}
+            </button>
+          )
+        })}
+      </div>
+      <button className={`chip help-other${pick?.type === 'custom' ? ' on' : ''}`} onClick={() => setPick({ type: 'custom' })}>
+        <Icon name="mic" size={22} />
+        다른 곳 (말하거나 쓰기)
+      </button>
+      {pick?.type === 'custom' && (
+        <>
+          <div className="field" style={{ marginTop: 8 }}>
+            <Icon name="pin" size={20} style={{ color: 'var(--pink)', flex: 'none' }} />
+            <input
+              id="help-place"
+              value={customPlace}
+              maxLength={100}
+              onChange={(e) => setCustomPlace(e.target.value)}
+              placeholder="예) 상계주공 5단지 정문"
+            />
+          </div>
+          <VoiceButton onText={(t) => setCustomPlace(t.slice(0, 100))} label="말로 만날 곳 넣기" />
+        </>
+      )}
+      {place && <p className="form-ok">{place}에서 만나요</p>}
 
-      <label className="field area" style={{ marginTop: 14 }}>
-        <Icon name="pencil" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
-        <textarea value={memo} maxLength={300} onChange={(e) => setMemo(e.target.value)} placeholder="필요한 도움을 적어 주세요 (선택)" />
-      </label>
-      <p className="note" style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-        <Icon name="s-warn" size={16} style={{ flex: 'none', marginTop: 2 }} />
-        주민등록번호, 통장 비밀번호는 적지 마세요.
-      </p>
+      <div className="form-label" style={{ marginTop: 18 }}>
+        어떻게 도와드릴까요? <span className="muted">(여러 개 골라도 돼요)</span>
+      </div>
+      <div className="help-memos">
+        {[...MEMO_CHOICES[kind], ...MEMO_COMMON].map((m) => (
+          <button
+            key={m}
+            className={`chip${memoPicks.includes(m) ? ' on' : ''}`}
+            onClick={() => toggleMemo(m)}
+            aria-pressed={memoPicks.includes(m)}
+          >
+            {memoPicks.includes(m) && <Icon name="s-ok" size={20} />}
+            {m}
+          </button>
+        ))}
+      </div>
+      <VoiceButton onText={(t) => setMemoExtra((x) => `${x} ${t}`.trim().slice(0, 150))} label="더 하실 말씀은 말로 넣기" />
+      {memoExtra && (
+        <div className="tip" style={{ marginTop: 8 }}>
+          <span style={{ flex: 1 }}>{memoExtra}</span>
+          <button className="admin-link" onClick={() => setMemoExtra('')}>
+            지우기
+          </button>
+        </div>
+      )}
+
+      <details className="help-more">
+        <summary>연락처 남기기 (선택)</summary>
+        <div className="field" style={{ marginTop: 8 }}>
+          <Icon name="phone" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
+          <input
+            id="help-contact"
+            value={contact}
+            maxLength={30}
+            inputMode="tel"
+            onChange={(e) => setContact(e.target.value)}
+            placeholder="010-0000-0000"
+          />
+        </div>
+        <VoiceButton onText={(t) => setContact(t.replace(/[^0-9-]/g, '').slice(0, 30))} label="말로 번호 넣기" />
+        <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요. 안 남기셔도 정한 시간·장소로 학생이 찾아가요.</p>
+      </details>
 
       {error && <div className="form-err">{error}</div>}
-      <button className="btn btn-pink" style={{ marginTop: 14 }} disabled={busy || past || !place.trim()} onClick={send}>
+      <button className="btn btn-pink" style={{ marginTop: 14 }} disabled={busy || past || !place} onClick={send}>
         {busy ? '보내는 중…' : '도움 요청 보내기'}
       </button>
       {onCancel && (
@@ -634,6 +773,17 @@ function Activities({ token, schoolLevel }: { token: string; schoolLevel: School
               <div className="tip" style={{ marginTop: 10, display: 'block' }}>
                 {r.requesterName ?? '어르신'}님{r.contact ? ` · ${r.contact}` : ''}
                 {r.memo && <div style={{ fontWeight: 600, marginTop: 4 }}>{r.memo}</div>}
+                {r.lat != null && r.lng != null && (
+                  <a
+                    className="admin-link"
+                    style={{ display: 'inline-block', marginTop: 6, padding: 0 }}
+                    href={mapUrl(r.place, r.lat, r.lng)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    만날 곳 지도로 보기 ›
+                  </a>
+                )}
               </div>
             )}
             {r.status === 'CONFIRMED' && <p className="form-ok">{r.hours}시간 인정됐어요.</p>}
@@ -666,4 +816,10 @@ function Activities({ token, schoolLevel }: { token: string; schoolLevel: School
       })}
     </>
   )
+}
+
+/** 만날 곳까지 걸어가는 길 (휴대폰은 네이버지도 앱, PC는 웹) */
+function mapUrl(name: string, lat: number, lng: number) {
+  const os = mobileOS()
+  return os ? naverRouteUrl('walk', name, lat, lng, os) : naverWebRouteUrl('walk', name, lat, lng)
 }

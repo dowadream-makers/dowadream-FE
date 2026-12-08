@@ -18,6 +18,9 @@ export type HelpRequest = {
   meetAt: string
   status: HelpStatus
   distanceM: number | null
+  /** 만날 곳 대략 좌표. 연결된 학생·운영자·본인만 */
+  lat?: number | null
+  lng?: number | null
   requesterName: string | null
   contact: string | null
   helper: { id: number; nickname: string; schoolName: string | null; schoolLevel: SchoolLevel | null } | null
