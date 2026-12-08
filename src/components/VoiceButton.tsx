@@ -19,7 +19,15 @@ function recognitionCtor(): RecognitionCtor | null {
 }
 
 /** 🎤 말로 입력. 지원하지 않는 브라우저에서는 아무것도 그리지 않음 */
-export default function VoiceButton({ onText, label = '말로 입력' }: { onText: (text: string) => void; label?: string }) {
+export default function VoiceButton({
+  onText,
+  label = '말로 입력',
+  big,
+}: {
+  onText: (text: string) => void
+  label?: string
+  big?: boolean
+}) {
   const [listening, setListening] = useState(false)
   const rec = useRef<Recognition | null>(null)
   const Ctor = recognitionCtor()
@@ -48,8 +56,8 @@ export default function VoiceButton({ onText, label = '말로 입력' }: { onTex
   }
 
   return (
-    <button type="button" className={`voice-btn${listening ? ' on' : ''}`} onClick={toggle} aria-pressed={listening}>
-      <Icon name="mic" size={20} />
+    <button type="button" className={`voice-btn${big ? ' big' : ''}${listening ? ' on' : ''}`} onClick={toggle} aria-pressed={listening}>
+      <Icon name="mic" size={big ? 28 : 20} />
       {listening ? '듣는 중… 다 말하면 누르세요' : label}
     </button>
   )

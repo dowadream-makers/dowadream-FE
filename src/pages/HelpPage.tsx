@@ -94,11 +94,23 @@ export default function HelpPage() {
   }
   return (
     <Shell>
-      {role === 'ELDER' ? <ElderView token={token} /> : <StudentView token={token} schoolLevel={profile.data.schoolLevel ?? 'UNIV'} />}
-      <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => setChanging(true)}>
-        {role === 'ELDER' ? '학생 봉사자로 바꾸기' : '도움 받는 쪽으로 바꾸기'}
-      </button>
+      {role === 'ELDER' ? (
+        <ElderView token={token} footer={<ChangeRole label="학생 봉사자로 바꾸기" onClick={() => setChanging(true)} />} />
+      ) : (
+        <>
+          <StudentView token={token} schoolLevel={profile.data.schoolLevel ?? 'UNIV'} />
+          <ChangeRole label="도움 받는 쪽으로 바꾸기" onClick={() => setChanging(true)} />
+        </>
+      )}
     </Shell>
+  )
+}
+
+function ChangeRole({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={onClick}>
+      {label}
+    </button>
   )
 }
 
@@ -299,29 +311,43 @@ function hourLabel(h: number) {
   return h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`
 }
 
-function ElderView({ token }: { token: string }) {
+/** footer(역할 바꾸기)는 요청을 쓰는 동안 숨김 */
+function ElderView({ token, footer }: { token: string; footer: ReactNode }) {
   const mine = useQuery({ queryKey: ['help', 'mine', token], queryFn: () => fetchMyHelpRequests(token) })
   const [writing, setWriting] = useState(false)
+  const [sent, setSent] = useState(false)
   const active = (mine.data ?? []).filter((r) => r.status === 'OPEN' || r.status === 'MATCHED')
 
+  // 요청을 쓰는 동안엔 그것만 보여 줌 (한 화면에 할 일 하나)
+  if (writing || (mine.isSuccess && active.length === 0 && !sent)) {
+    return (
+      <RequestForm
+        token={token}
+        onCancel={active.length ? () => setWriting(false) : undefined}
+        onSent={() => {
+          setWriting(false)
+          setSent(true)
+          mine.refetch()
+        }}
+      />
+    )
+  }
   return (
     <>
-      {writing || (mine.isSuccess && active.length === 0) ? (
-        <RequestForm
-          token={token}
-          onCancel={active.length ? () => setWriting(false) : undefined}
-          onSent={() => {
-            setWriting(false)
-            mine.refetch()
-          }}
-        />
-      ) : (
-        <button className="btn btn-pink btn-main" onClick={() => setWriting(true)}>
-          <Icon name="hands" size={34} />
-          새 도움 요청하기
-          <Icon name="next" size={26} className="chev" />
-        </button>
+      {sent && (
+        <div className="card help-sent" role="status">
+          <div className="round-ic" style={{ background: 'var(--teal-soft)', color: 'var(--teal-ink)' }}>
+            <Icon name="s-ok" size={44} />
+          </div>
+          <b>도움 요청을 보냈어요</b>
+          <p>가까운 학생이 수락하면 아래 '내 요청'에 학생 이름이 보여요.</p>
+        </div>
       )}
+      <button className="btn btn-pink btn-main" onClick={() => (setSent(false), setWriting(true))}>
+        <Icon name="hands" size={34} />
+        새 도움 요청하기
+        <Icon name="next" size={26} className="chev" />
+      </button>
       <h3 className="sec-h">내 요청</h3>
       {mine.isPending ? (
         <div className="state">불러오는 중…</div>
@@ -332,6 +358,7 @@ function ElderView({ token }: { token: string }) {
       ) : (
         mine.data.map((r) => <ElderRequestCard key={r.id} r={r} token={token} onChanged={() => mine.refetch()} />)
       )}
+      {footer}
     </>
   )
 }
@@ -339,8 +366,8 @@ function ElderView({ token }: { token: string }) {
 function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () => void; onCancel?: () => void }) {
   const [kind, setKind] = useState<HelpKind>('HOSPITAL')
   const [day, setDay] = useState(1)
+  const [step, setStep] = useState(0)
   const [hour, setHour] = useState(10)
-  const [half, setHalf] = useState(false)
   const [pick, setPick] = useState<PlacePick | null>(null)
   const [customPlace, setCustomPlace] = useState('')
   const [contact, setContact] = useState('')
@@ -354,7 +381,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
 
   const meet = new Date(now)
   meet.setDate(meet.getDate() + day)
-  meet.setHours(hour, half ? 30 : 0, 0, 0)
+  meet.setHours(hour, 0, 0, 0)
   const past = meet.getTime() < now
 
   const place =
@@ -381,7 +408,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
     const coords =
       pick?.type === 'hospital' && pick.lat !== null && pick.lng !== null ? { lat: pick.lat, lng: pick.lng } : await currentCoords()
     if (pick?.type === 'here' && !coords) {
-      setError('위치를 알 수 없어요. 휴대폰 위치를 켜거나, 아래에서 만날 곳을 골라 주세요.')
+      setError("위치를 알 수 없어요. 휴대폰 위치를 켜거나, '어디서'를 바꿔 주세요.")
       setBusy(false)
       return
     }
@@ -402,167 +429,253 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
     }
   }
 
+  const STEP_TITLES = [
+    '어떤 도움이 필요하세요?',
+    '어느 날 만날까요?',
+    '몇 시에 만날까요?',
+    '어디서 만날까요?',
+    '어떻게 도와드릴까요?',
+    '이대로 보낼까요?',
+  ]
+  const last = STEP_TITLES.length - 1
+  const go = (n: number) => {
+    setStep(n)
+    window.scrollTo(0, 0)
+  }
+  /** 하나만 고르는 단계는 누르면 바로 다음으로 (누를 일 줄이기) */
+  const pickAndNext = (fn: () => void) => {
+    fn()
+    go(step + 1)
+  }
+  const back = () => (step === 0 ? onCancel?.() : go(step - 1))
+  const todayHourPast = (h: number) => day === 0 && new Date(now).getHours() >= h
+
   return (
-    <div className="card help-form">
-      <div className="form-label">어떤 도움이 필요하세요?</div>
-      <div className="chips">
-        {KINDS.map((k) => (
-          <button
-            key={k.kind}
-            className={`chip${kind === k.kind ? ' on' : ''}`}
-            onClick={() => chooseKind(k.kind)}
-            aria-pressed={kind === k.kind}
-          >
-            <Icon name={k.icon} size={22} style={kind === k.kind ? undefined : { color: 'var(--teal)' }} />
-            {k.label}
-          </button>
+    <div className="help-wiz">
+      <div className="steps" aria-hidden>
+        {STEP_TITLES.map((_, i) => (
+          <span key={i} className={i <= step ? 'on' : undefined} />
         ))}
       </div>
+      <div className="help-wiz-top">
+        {(step > 0 || onCancel) && (
+          <button className="help-back" onClick={back}>
+            <Icon name="back" size={22} />
+            {step === 0 ? '닫기' : '이전'}
+          </button>
+        )}
+        <span className="note">
+          {STEP_TITLES.length}단계 중 {step + 1}단계
+        </span>
+      </div>
+      <h2 className="help-q">{STEP_TITLES[step]}</h2>
 
-      <div className="form-label" style={{ marginTop: 18 }}>
-        언제 만날까요?
-      </div>
-      <div className="chips sm">
-        {DAYS.map((d) => (
-          <button key={d} className={`chip${day === d ? ' on' : ''}`} onClick={() => setDay(d)} aria-pressed={day === d}>
-            {dayLabel(d)}
-          </button>
-        ))}
-      </div>
-      <div className="help-hours">
-        {HOURS.map((h) => (
-          <button key={h} className={`chip${hour === h ? ' on' : ''}`} onClick={() => setHour(h)} aria-pressed={hour === h}>
-            {hourLabel(h)}
-          </button>
-        ))}
-      </div>
-      <div className="seg" style={{ marginTop: 8 }}>
-        <button className={!half ? 'on' : ''} onClick={() => setHalf(false)}>
-          정각
-        </button>
-        <button className={half ? 'on' : ''} onClick={() => setHalf(true)}>
-          30분
-        </button>
-      </div>
-      <p className="form-ok" style={past ? { color: 'var(--red)' } : undefined}>
-        {past ? '이미 지난 시간이에요. 다른 시간을 골라 주세요.' : `${meetText(meet.toISOString())}에 만나요`}
-      </p>
-
-      <div className="form-label" style={{ marginTop: 18 }}>
-        어디서 만날까요?
-      </div>
-      <div className="chips">
-        <button className={`chip${pick?.type === 'here' ? ' on' : ''}`} onClick={() => setPick({ type: 'here' })}>
-          <Icon name="pin" size={22} style={pick?.type === 'here' ? undefined : { color: 'var(--pink)' }} />
-          지금 계신 곳
-        </button>
-        <button className={`chip${pick?.type === 'center' ? ' on' : ''}`} onClick={() => setPick({ type: 'center' })}>
-          <Icon name="doc" size={22} style={pick?.type === 'center' ? undefined : { color: 'var(--teal)' }} />
-          주민센터 앞
-        </button>
-      </div>
-      {(favHospitals.data ?? []).length > 0 && (
-        <>
-          <p className="help-sub">관심 병원 앞</p>
-          <div className="help-memos">
-            {(favHospitals.data ?? []).map((h) => {
-              const on = pick?.type === 'hospital' && pick.name === h.name
-              return (
-                <button
-                  key={h.id}
-                  className={`chip${on ? ' on' : ''}`}
-                  onClick={() => setPick({ type: 'hospital', name: h.name, lat: h.lat, lng: h.lng })}
-                >
-                  {h.name}
-                </button>
-              )
-            })}
-          </div>
-        </>
-      )}
-      <p className="help-sub">지하철역 앞</p>
-      <div className="help-hours">
-        {STATIONS.map((st) => {
-          const on = pick?.type === 'station' && pick.name === st
-          return (
-            <button key={st} className={`chip${on ? ' on' : ''}`} onClick={() => setPick({ type: 'station', name: st })}>
-              {st}
+      {step === 0 && (
+        <div className="help-tiles">
+          {KINDS.map((k) => (
+            <button
+              key={k.kind}
+              className={`help-tile${kind === k.kind ? ' on' : ''}`}
+              onClick={() => pickAndNext(() => chooseKind(k.kind))}
+            >
+              <Icon name={k.icon} size={44} />
+              {k.label}
             </button>
-          )
-        })}
-      </div>
-      <button className={`chip help-other${pick?.type === 'custom' ? ' on' : ''}`} onClick={() => setPick({ type: 'custom' })}>
-        <Icon name="mic" size={22} />
-        다른 곳 (말하거나 쓰기)
-      </button>
-      {pick?.type === 'custom' && (
+          ))}
+        </div>
+      )}
+
+      {step === 1 && (
+        <div className="help-list">
+          {DAYS.map((d) => (
+            <button key={d} className={`help-opt${day === d ? ' on' : ''}`} onClick={() => pickAndNext(() => setDay(d))}>
+              {dayLabel(d)}
+              <Icon name="next" size={24} />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {step === 2 && (
         <>
-          <div className="field" style={{ marginTop: 8 }}>
-            <Icon name="pin" size={20} style={{ color: 'var(--pink)', flex: 'none' }} />
-            <input
-              id="help-place"
-              value={customPlace}
-              maxLength={100}
-              onChange={(e) => setCustomPlace(e.target.value)}
-              placeholder="예) 상계주공 5단지 정문"
-            />
-          </div>
-          <VoiceButton onText={(t) => setCustomPlace(t.slice(0, 100))} label="말로 만날 곳 넣기" />
+          {[
+            ['오전', HOURS.filter((h) => h < 12)],
+            ['오후', HOURS.filter((h) => h >= 12)],
+          ].map(([label, hs]) => (
+            <div key={label as string}>
+              <p className="help-sub">{label as string}</p>
+              <div className="help-hours big">
+                {(hs as number[]).map((h) => (
+                  <button
+                    key={h}
+                    className={`help-opt${hour === h ? ' on' : ''}`}
+                    disabled={todayHourPast(h)}
+                    onClick={() => pickAndNext(() => setHour(h))}
+                  >
+                    {hourLabel(h).replace(/^(오전|오후) /, '')}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+          {day === 0 && <p className="form-hint">지난 시간은 고를 수 없어요.</p>}
         </>
       )}
-      {place && <p className="form-ok">{place}에서 만나요</p>}
 
-      <div className="form-label" style={{ marginTop: 18 }}>
-        어떻게 도와드릴까요? <span className="muted">(여러 개 골라도 돼요)</span>
-      </div>
-      <div className="help-memos">
-        {[...MEMO_CHOICES[kind], ...MEMO_COMMON].map((m) => (
+      {step === 3 && (
+        <div className="help-list">
+          <button className={`help-opt${pick?.type === 'here' ? ' on' : ''}`} onClick={() => pickAndNext(() => setPick({ type: 'here' }))}>
+            <span>
+              <Icon name="pin" size={26} style={{ color: 'var(--pink)' }} /> 지금 계신 곳
+            </span>
+            <Icon name="next" size={24} />
+          </button>
           <button
-            key={m}
-            className={`chip${memoPicks.includes(m) ? ' on' : ''}`}
-            onClick={() => toggleMemo(m)}
-            aria-pressed={memoPicks.includes(m)}
+            className={`help-opt${pick?.type === 'center' ? ' on' : ''}`}
+            onClick={() => pickAndNext(() => setPick({ type: 'center' }))}
           >
-            {memoPicks.includes(m) && <Icon name="s-ok" size={20} />}
-            {m}
+            <span>
+              <Icon name="doc" size={26} style={{ color: 'var(--teal)' }} /> 동네 주민센터 앞
+            </span>
+            <Icon name="next" size={24} />
           </button>
-        ))}
-      </div>
-      <VoiceButton onText={(t) => setMemoExtra((x) => `${x} ${t}`.trim().slice(0, 150))} label="더 하실 말씀은 말로 넣기" />
-      {memoExtra && (
-        <div className="tip" style={{ marginTop: 8 }}>
-          <span style={{ flex: 1 }}>{memoExtra}</span>
-          <button className="admin-link" onClick={() => setMemoExtra('')}>
-            지우기
+          {(favHospitals.data ?? []).map((h) => (
+            <button
+              key={h.id}
+              className={`help-opt${pick?.type === 'hospital' && pick.name === h.name ? ' on' : ''}`}
+              onClick={() => pickAndNext(() => setPick({ type: 'hospital', name: h.name, lat: h.lat, lng: h.lng }))}
+            >
+              <span>
+                <Icon name="star" size={26} style={{ color: 'var(--pink)' }} /> {h.name} 앞
+              </span>
+              <Icon name="next" size={24} />
+            </button>
+          ))}
+          <p className="help-sub">지하철역 앞</p>
+          <div className="help-hours big">
+            {STATIONS.map((st) => (
+              <button
+                key={st}
+                className={`help-opt${pick?.type === 'station' && pick.name === st ? ' on' : ''}`}
+                onClick={() => pickAndNext(() => setPick({ type: 'station', name: st }))}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+          <button
+            className={`help-opt${pick?.type === 'custom' ? ' on' : ''}`}
+            style={{ marginTop: 6 }}
+            onClick={() => setPick({ type: 'custom' })}
+          >
+            <span>
+              <Icon name="mic" size={26} style={{ color: 'var(--teal)' }} /> 다른 곳 (말하거나 쓰기)
+            </span>
           </button>
+          {pick?.type === 'custom' && (
+            <div className="card">
+              <VoiceButton onText={(t) => setCustomPlace(t.slice(0, 100))} label="눌러서 만날 곳 말하기" big />
+              <div className="field" style={{ marginTop: 10 }}>
+                <Icon name="pin" size={20} style={{ color: 'var(--pink)', flex: 'none' }} />
+                <input
+                  id="help-place"
+                  value={customPlace}
+                  maxLength={100}
+                  onChange={(e) => setCustomPlace(e.target.value)}
+                  placeholder="예) 상계주공 5단지 정문"
+                />
+              </div>
+              <button className="btn btn-pink" style={{ marginTop: 12 }} disabled={!customPlace.trim()} onClick={() => go(step + 1)}>
+                다음
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      <details className="help-more">
-        <summary>연락처 남기기 (선택)</summary>
-        <div className="field" style={{ marginTop: 8 }}>
-          <Icon name="phone" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
-          <input
-            id="help-contact"
-            value={contact}
-            maxLength={30}
-            inputMode="tel"
-            onChange={(e) => setContact(e.target.value)}
-            placeholder="010-0000-0000"
-          />
-        </div>
-        <VoiceButton onText={(t) => setContact(t.replace(/[^0-9-]/g, '').slice(0, 30))} label="말로 번호 넣기" />
-        <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요. 안 남기셔도 정한 시간·장소로 학생이 찾아가요.</p>
-      </details>
+      {step === 4 && (
+        <>
+          <p className="note" style={{ marginBottom: 10 }}>
+            여러 개 골라도 돼요. 없으면 그냥 '다음'을 누르세요.
+          </p>
+          <div className="help-list">
+            {[...MEMO_CHOICES[kind], ...MEMO_COMMON].map((m) => (
+              <button
+                key={m}
+                className={`help-opt check${memoPicks.includes(m) ? ' on' : ''}`}
+                onClick={() => toggleMemo(m)}
+                aria-pressed={memoPicks.includes(m)}
+              >
+                <span className="help-box">{memoPicks.includes(m) && <Icon name="s-ok" size={26} />}</span>
+                <span style={{ flex: 1 }}>{m}</span>
+              </button>
+            ))}
+          </div>
+          <VoiceButton onText={(t) => setMemoExtra((x) => `${x} ${t}`.trim().slice(0, 150))} label="더 하실 말씀은 눌러서 말하기" big />
+          {memoExtra && (
+            <div className="tip" style={{ marginTop: 8 }}>
+              <span style={{ flex: 1 }}>{memoExtra}</span>
+              <button className="admin-link" onClick={() => setMemoExtra('')}>
+                지우기
+              </button>
+            </div>
+          )}
+          <div className="help-next">
+            <button className="btn btn-pink" onClick={() => go(step + 1)}>
+              다음
+            </button>
+          </div>
+        </>
+      )}
 
-      {error && <div className="form-err">{error}</div>}
-      <button className="btn btn-pink" style={{ marginTop: 14 }} disabled={busy || past || !place} onClick={send}>
-        {busy ? '보내는 중…' : '도움 요청 보내기'}
-      </button>
-      {onCancel && (
-        <button className="btn btn-ghost" onClick={onCancel}>
-          닫기
-        </button>
+      {step === last && (
+        <>
+          <dl className="help-summary">
+            <div>
+              <dt>무엇을</dt>
+              <dd>{KINDS.find((k) => k.kind === kind)?.label}</dd>
+              <button onClick={() => go(0)}>바꾸기</button>
+            </div>
+            <div>
+              <dt>언제</dt>
+              <dd>{meetText(meet.toISOString())}</dd>
+              <button onClick={() => go(1)}>바꾸기</button>
+            </div>
+            <div>
+              <dt>어디서</dt>
+              <dd>{place}</dd>
+              <button onClick={() => go(3)}>바꾸기</button>
+            </div>
+            <div>
+              <dt>부탁</dt>
+              <dd>{memo || '없음'}</dd>
+              <button onClick={() => go(4)}>바꾸기</button>
+            </div>
+          </dl>
+          {past && <p className="form-err">이미 지난 시간이에요. '언제'를 바꿔 주세요.</p>}
+          <details className="help-more">
+            <summary>연락처 남기기 (안 해도 돼요)</summary>
+            <VoiceButton onText={(t) => setContact(t.replace(/[^0-9-]/g, '').slice(0, 30))} label="눌러서 번호 말하기" big />
+            <div className="field" style={{ marginTop: 8 }}>
+              <Icon name="phone" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
+              <input
+                id="help-contact"
+                value={contact}
+                maxLength={30}
+                inputMode="tel"
+                onChange={(e) => setContact(e.target.value)}
+                placeholder="010-0000-0000"
+              />
+            </div>
+            <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요.</p>
+          </details>
+          {error && <div className="form-err">{error}</div>}
+          <div className="help-next">
+            <button className="btn btn-pink" disabled={busy || past || !place} onClick={send}>
+              {busy ? '보내는 중…' : '도움 요청 보내기'}
+            </button>
+          </div>
+        </>
       )}
     </div>
   )
