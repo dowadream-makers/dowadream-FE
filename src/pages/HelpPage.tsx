@@ -1,66 +1,669 @@
-import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ApiError, errorMessage } from '../api/client'
+import {
+  acceptHelpRequest,
+  cancelHelpRequest,
+  createHelpRequest,
+  CREDIT_NAMES,
+  doneHelpRequest,
+  fetchHelpProfile,
+  fetchMyActivities,
+  fetchMyHelpRequests,
+  fetchOpenHelpRequests,
+  giveUpHelpRequest,
+  meetText,
+  saveHelpProfile,
+  SCHOOL_LEVELS,
+  STATUS_NAMES,
+  type HelpKind,
+  type HelpRequest,
+  type HelpRole,
+  type SchoolLevel,
+} from '../api/help'
 import Icon from '../components/Icon'
-import { SoonSheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
+import { formatDistance } from '../lib/format'
+import { useLocation } from '../lib/location'
+import { useLogin } from '../lib/storage'
 
-const KINDS = [
-  { icon: 'hosp', label: '병원 동행' },
-  { icon: 'doc', label: '서류 발급' },
-  { icon: 'mobile', label: '휴대폰 사용' },
-  { icon: 'hands', label: '다른 도움' },
+const KINDS: { kind: HelpKind; icon: string; label: string }[] = [
+  { kind: 'HOSPITAL', icon: 'hosp', label: '병원 동행' },
+  { kind: 'PAPER', icon: 'doc', label: '서류 발급' },
+  { kind: 'PHONE', icon: 'mobile', label: '휴대폰 사용' },
+  { kind: 'OTHER', icon: 'hands', label: '다른 도움' },
 ]
 
-/** 17 생활 도움 요청 (준비 중, 서버로 보내지 않음) */
+/**
+ * 17 생활 도움 요청 → 학생 봉사 연결 (12/7 회의).
+ * 어르신은 시간·장소를 정해 요청하고, 가까운 학생이 수락한다. 학생은 확인된 활동으로 확인서를 받는다.
+ * 로그인 전에도 화면은 보이고(시연), 시작하려면 로그인.
+ */
 export default function HelpPage() {
-  const [kind, setKind] = useState(KINDS[0].label)
-  const [memo, setMemo] = useState('')
-  const [soon, setSoon] = useState(false)
+  const { info, logout } = useLogin()
+  const [changing, setChanging] = useState(false)
+  const token = info?.token ?? ''
+  const profile = useQuery({
+    queryKey: ['help', 'profile', token],
+    queryFn: () => fetchHelpProfile(token),
+    enabled: !!info,
+    retry: false,
+  })
 
+  const expired = profile.error instanceof ApiError && profile.error.status === 401
+  useEffect(() => {
+    if (expired && info) logout() // 로그인이 만료됐으면 로그인 전 화면으로
+  }, [expired, info, logout])
+
+  if (!info)
+    return (
+      <Shell>
+        <Guest />
+      </Shell>
+    )
+  if (profile.isPending)
+    return (
+      <Shell>
+        <div className="state">불러오는 중…</div>
+      </Shell>
+    )
+  if (profile.isError)
+    return (
+      <Shell>
+        <div className="state">{errorMessage(profile.error)}</div>
+      </Shell>
+    )
+
+  const role = profile.data.role
+  if (!role || changing) {
+    return (
+      <Shell>
+        <RoleChoose
+          token={token}
+          current={profile.data}
+          onDone={() => {
+            setChanging(false)
+            profile.refetch()
+          }}
+        />
+      </Shell>
+    )
+  }
+  return (
+    <Shell>
+      {role === 'ELDER' ? <ElderView token={token} /> : <StudentView token={token} schoolLevel={profile.data.schoolLevel ?? 'UNIV'} />}
+      <button className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => setChanging(true)}>
+        {role === 'ELDER' ? '학생 봉사자로 바꾸기' : '도움 받는 쪽으로 바꾸기'}
+      </button>
+    </Shell>
+  )
+}
+
+function Shell({ children }: { children: ReactNode }) {
   return (
     <Screen>
-      <AppBar title="생활 도움 요청" back right={<FontButton />} />
-      <div className="content">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Icon name="help-ill" size={62} />
-          <div>
-            <h2 style={{ fontSize: 24, fontWeight: 900 }}>어떤 도움이 필요하세요?</h2>
-            <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)', marginTop: 4 }}>
-              준비 중
-            </span>
-          </div>
+      <AppBar title="생활 도움" back right={<FontButton />} />
+      <div className="content">{children}</div>
+    </Screen>
+  )
+}
+
+/** 로그인 전: 어떻게 돌아가는지 보여 주고 로그인으로 */
+function Guest() {
+  const navigate = useNavigate()
+  return (
+    <>
+      <Intro />
+      <div className="help-two">
+        <div className="card">
+          <b>도움이 필요하신 분</b>
+          <p className="note">병원 동행, 서류 발급, 휴대폰 사용. 날짜·시간과 만날 곳을 정해 요청하세요.</p>
         </div>
-        <p className="muted" style={{ fontSize: 16, margin: '10px 0 14px', fontWeight: 600 }}>
-          보호자·대학생과 연결해 드릴 예정이에요.
-        </p>
-        <div className="chips">
-          {KINDS.map((k) => (
-            <button key={k.label} className={`chip${kind === k.label ? ' on' : ''}`} onClick={() => setKind(k.label)} aria-pressed={kind === k.label}>
-              <Icon name={k.icon} size={22} style={kind === k.label ? undefined : { color: 'var(--teal)' }} />
-              {k.label}
-            </button>
-          ))}
+        <div className="card">
+          <b>학생 봉사자</b>
+          <p className="note">가까운 어르신을 도와드리고, 확인된 활동은 봉사·비교과 확인서로 받아요.</p>
         </div>
-        <label className="field area" style={{ marginTop: 14 }}>
-          <Icon name="pencil" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
-          <textarea value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="필요한 도움을 적어 주세요 (선택)" />
-        </label>
-        <p className="note" style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-          <Icon name="s-warn" size={16} style={{ flex: 'none', marginTop: 2 }} />
-          이름, 전화번호, 주민등록번호는 적지 마세요.
+      </div>
+      <button className="btn btn-pink" style={{ marginTop: 16 }} onClick={() => navigate('/login', { state: { from: '/help' } })}>
+        로그인하고 시작하기
+      </button>
+    </>
+  )
+}
+
+function Intro() {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+      <Icon name="help-ill" size={62} />
+      <div>
+        <h2 style={{ fontSize: 23, fontWeight: 900, lineHeight: 1.3 }}>가까운 학생이 도와드려요</h2>
+        <p className="muted" style={{ fontSize: 16, fontWeight: 600 }}>
+          어르신이 요청하면 근처 중·고등학생, 대학생 봉사자가 찾아가요.
         </p>
       </div>
-      <div className="bottom-bar">
-        <button className="btn btn-pink" onClick={() => setSoon(true)}>
-          요청 내용 확인하기
+    </div>
+  )
+}
+
+// ── 역할 고르기 ──
+
+function RoleChoose({
+  token,
+  current,
+  onDone,
+}: {
+  token: string
+  current: { role: HelpRole | null; schoolName: string | null; schoolLevel: SchoolLevel | null }
+  onDone: () => void
+}) {
+  const [role, setRole] = useState<HelpRole | null>(current.role)
+  const [schoolName, setSchoolName] = useState(current.schoolName ?? '')
+  const [level, setLevel] = useState<SchoolLevel>(current.schoolLevel ?? 'UNIV')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = async () => {
+    if (!role) return
+    setBusy(true)
+    setError(null)
+    try {
+      await saveHelpProfile(token, role === 'STUDENT' ? { role, schoolName: schoolName.trim(), schoolLevel: level } : { role })
+      onDone()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Intro />
+      <h3 className="sec-h">어떻게 쓰실 건가요?</h3>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <button className={`help-role${role === 'ELDER' ? ' on' : ''}`} onClick={() => setRole('ELDER')} aria-pressed={role === 'ELDER'}>
+          <Icon name="person" size={36} />
+          <span>
+            <b>도움이 필요해요</b>
+            <small>어르신 · 보호자</small>
+          </span>
+        </button>
+        <button
+          className={`help-role${role === 'STUDENT' ? ' on' : ''}`}
+          onClick={() => setRole('STUDENT')}
+          aria-pressed={role === 'STUDENT'}
+        >
+          <Icon name="hands" size={36} />
+          <span>
+            <b>학생 봉사자예요</b>
+            <small>중·고등학생 봉사시간, 대학생 비교과</small>
+          </span>
         </button>
       </div>
-      {soon && (
-        <SoonSheet title="생활 도움 요청" onClose={() => setSoon(false)}>
-          아직 요청을 보낼 수 없어요.
-          <br />
-          적은 내용은 어디에도 보내지 않았어요.
-        </SoonSheet>
+      {role === 'STUDENT' && (
+        <div className="card" style={{ marginTop: 14 }}>
+          <label className="form-label" htmlFor="school">
+            학교 이름
+          </label>
+          <div className="field">
+            <input
+              id="school"
+              value={schoolName}
+              maxLength={40}
+              onChange={(e) => setSchoolName(e.target.value)}
+              placeholder="예) 인덕대학교"
+            />
+          </div>
+          <div className="form-label" style={{ marginTop: 14 }}>
+            학교 급
+          </div>
+          <div className="seg help-seg3">
+            {(Object.keys(SCHOOL_LEVELS) as SchoolLevel[]).map((l) => (
+              <button key={l} className={level === l ? 'on' : ''} onClick={() => setLevel(l)} aria-pressed={level === l}>
+                {SCHOOL_LEVELS[l]}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-    </Screen>
+      {error && <div className="form-err">{error}</div>}
+      <button
+        className="btn btn-pink"
+        style={{ marginTop: 16 }}
+        disabled={!role || busy || (role === 'STUDENT' && !schoolName.trim())}
+        onClick={save}
+      >
+        {busy ? '저장하는 중…' : '시작하기'}
+      </button>
+    </>
+  )
+}
+
+// ── 어르신 ──
+
+const DAYS = [0, 1, 2, 3]
+const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]
+
+function dayLabel(offset: number) {
+  const d = new Date()
+  d.setDate(d.getDate() + offset)
+  const names = ['오늘', '내일', '모레']
+  const md = `${d.getDate()}일(${'일월화수목금토'[d.getDay()]})`
+  return offset < names.length ? `${names[offset]} ${md}` : `${d.getMonth() + 1}월 ${md}`
+}
+
+function hourLabel(h: number) {
+  return h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : `오후 ${h - 12}시`
+}
+
+function ElderView({ token }: { token: string }) {
+  const mine = useQuery({ queryKey: ['help', 'mine', token], queryFn: () => fetchMyHelpRequests(token) })
+  const [writing, setWriting] = useState(false)
+  const active = (mine.data ?? []).filter((r) => r.status === 'OPEN' || r.status === 'MATCHED')
+
+  return (
+    <>
+      {writing || (mine.isSuccess && active.length === 0) ? (
+        <RequestForm
+          token={token}
+          onCancel={active.length ? () => setWriting(false) : undefined}
+          onSent={() => {
+            setWriting(false)
+            mine.refetch()
+          }}
+        />
+      ) : (
+        <button className="btn btn-pink btn-main" onClick={() => setWriting(true)}>
+          <Icon name="hands" size={34} />
+          새 도움 요청하기
+          <Icon name="next" size={26} className="chev" />
+        </button>
+      )}
+      <h3 className="sec-h">내 요청</h3>
+      {mine.isPending ? (
+        <div className="state">불러오는 중…</div>
+      ) : mine.isError ? (
+        <div className="state">{errorMessage(mine.error)}</div>
+      ) : mine.data.length === 0 ? (
+        <p className="note">아직 요청이 없어요.</p>
+      ) : (
+        mine.data.map((r) => <ElderRequestCard key={r.id} r={r} token={token} onChanged={() => mine.refetch()} />)
+      )}
+    </>
+  )
+}
+
+function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () => void; onCancel?: () => void }) {
+  const [kind, setKind] = useState<HelpKind>('HOSPITAL')
+  const [day, setDay] = useState(1)
+  const [hour, setHour] = useState(10)
+  const [half, setHalf] = useState(false)
+  const [place, setPlace] = useState('')
+  const [nearMe, setNearMe] = useState(true)
+  const [contact, setContact] = useState('')
+  const [memo, setMemo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [now] = useState(() => Date.now()) // 화면을 연 시각 기준
+
+  const meet = new Date(now)
+  meet.setDate(meet.getDate() + day)
+  meet.setHours(hour, half ? 30 : 0, 0, 0)
+  const past = meet.getTime() < now
+
+  const send = async () => {
+    setBusy(true)
+    setError(null)
+    const coords = nearMe ? await currentCoords() : null
+    try {
+      await createHelpRequest(token, {
+        kind,
+        place: place.trim(),
+        meetAt: meet.toISOString(),
+        memo: memo.trim() || undefined,
+        contact: contact.trim() || undefined,
+        ...(coords ?? {}),
+      })
+      onSent()
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="card help-form">
+      <div className="form-label">어떤 도움이 필요하세요?</div>
+      <div className="chips">
+        {KINDS.map((k) => (
+          <button
+            key={k.kind}
+            className={`chip${kind === k.kind ? ' on' : ''}`}
+            onClick={() => setKind(k.kind)}
+            aria-pressed={kind === k.kind}
+          >
+            <Icon name={k.icon} size={22} style={kind === k.kind ? undefined : { color: 'var(--teal)' }} />
+            {k.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="form-label" style={{ marginTop: 18 }}>
+        언제 만날까요?
+      </div>
+      <div className="chips sm">
+        {DAYS.map((d) => (
+          <button key={d} className={`chip${day === d ? ' on' : ''}`} onClick={() => setDay(d)} aria-pressed={day === d}>
+            {dayLabel(d)}
+          </button>
+        ))}
+      </div>
+      <div className="help-hours">
+        {HOURS.map((h) => (
+          <button key={h} className={`chip${hour === h ? ' on' : ''}`} onClick={() => setHour(h)} aria-pressed={hour === h}>
+            {hourLabel(h)}
+          </button>
+        ))}
+      </div>
+      <div className="seg" style={{ marginTop: 8 }}>
+        <button className={!half ? 'on' : ''} onClick={() => setHalf(false)}>
+          정각
+        </button>
+        <button className={half ? 'on' : ''} onClick={() => setHalf(true)}>
+          30분
+        </button>
+      </div>
+      <p className="form-ok" style={past ? { color: 'var(--red)' } : undefined}>
+        {past ? '이미 지난 시간이에요. 다른 시간을 골라 주세요.' : `${meetText(meet.toISOString())}에 만나요`}
+      </p>
+
+      <label className="form-label" htmlFor="help-place" style={{ marginTop: 18 }}>
+        어디서 만날까요?
+      </label>
+      <div className="field">
+        <Icon name="pin" size={20} style={{ color: 'var(--pink)', flex: 'none' }} />
+        <input id="help-place" value={place} maxLength={100} onChange={(e) => setPlace(e.target.value)} placeholder="예) 월계역 1번 출구" />
+      </div>
+      <label className="terms-check" style={{ margin: '10px 0 0', fontSize: 16 }}>
+        <input type="checkbox" checked={nearMe} onChange={(e) => setNearMe(e.target.checked)} />
+        <span>지금 있는 곳 근처예요 (가까운 학생에게 먼저 보여요)</span>
+      </label>
+
+      <label className="form-label" htmlFor="help-contact" style={{ marginTop: 18 }}>
+        연락처 <span className="muted">(선택)</span>
+      </label>
+      <div className="field">
+        <Icon name="phone" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
+        <input
+          id="help-contact"
+          value={contact}
+          maxLength={30}
+          inputMode="tel"
+          onChange={(e) => setContact(e.target.value)}
+          placeholder="010-0000-0000"
+        />
+      </div>
+      <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요.</p>
+
+      <label className="field area" style={{ marginTop: 14 }}>
+        <Icon name="pencil" size={20} style={{ color: 'var(--teal)', flex: 'none' }} />
+        <textarea value={memo} maxLength={300} onChange={(e) => setMemo(e.target.value)} placeholder="필요한 도움을 적어 주세요 (선택)" />
+      </label>
+      <p className="note" style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+        <Icon name="s-warn" size={16} style={{ flex: 'none', marginTop: 2 }} />
+        주민등록번호, 통장 비밀번호는 적지 마세요.
+      </p>
+
+      {error && <div className="form-err">{error}</div>}
+      <button className="btn btn-pink" style={{ marginTop: 14 }} disabled={busy || past || !place.trim()} onClick={send}>
+        {busy ? '보내는 중…' : '도움 요청 보내기'}
+      </button>
+      {onCancel && (
+        <button className="btn btn-ghost" onClick={onCancel}>
+          닫기
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** 요청 보낼 때 한 번만 위치를 물음. 거절하거나 늦으면 좌표 없이 보냄 */
+function currentCoords(): Promise<{ lat: number; lng: number } | null> {
+  if (!('geolocation' in navigator)) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: Math.round(p.coords.latitude * 1000) / 1000, lng: Math.round(p.coords.longitude * 1000) / 1000 }),
+      () => resolve(null),
+      { maximumAge: 300_000, timeout: 8_000 },
+    )
+  })
+}
+
+function StatusPill({ r }: { r: HelpRequest }) {
+  const cls = r.status === 'OPEN' ? 'b-mid' : r.status === 'CANCELED' ? 'b-none' : 'b-free'
+  return <span className={`badge ${cls}`}>{STATUS_NAMES[r.status]}</span>
+}
+
+function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: string; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const cancel = async () => {
+    if (!window.confirm('이 요청을 취소할까요?')) return
+    setBusy(true)
+    try {
+      await cancelHelpRequest(token, r.id)
+      onChanged()
+    } catch (e) {
+      window.alert(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={`card help-card${r.status === 'CANCELED' ? ' dim' : ''}`}>
+      <div className="help-card-top">
+        <b>{r.kindName}</b>
+        <StatusPill r={r} />
+      </div>
+      <p className="help-when">{meetText(r.meetAt)}</p>
+      <p className="help-where">
+        <Icon name="pin" size={18} style={{ color: 'var(--pink)', flex: 'none' }} /> {r.place}
+      </p>
+      {r.helper && r.status !== 'CANCELED' && (
+        <div className="tip" style={{ marginTop: 10 }}>
+          <Icon name="hands" size={22} />
+          <span>
+            {r.helper.schoolName} {r.helper.nickname} 학생이 찾아가요
+          </span>
+        </div>
+      )}
+      {r.status === 'OPEN' && (
+        <p className="note" style={{ marginTop: 8 }}>
+          가까운 학생이 수락하면 여기에 이름이 보여요.
+        </p>
+      )}
+      {(r.status === 'OPEN' || r.status === 'MATCHED') && (
+        <button className="btn btn-line btn-sm" style={{ marginTop: 12 }} disabled={busy} onClick={cancel}>
+          요청 취소
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ── 학생 ──
+
+function StudentView({ token, schoolLevel }: { token: string; schoolLevel: SchoolLevel }) {
+  const [tab, setTab] = useState<'open' | 'mine'>('open')
+  return (
+    <>
+      <div className="seg" style={{ marginBottom: 14 }}>
+        <button className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>
+          도움 기다리는 분
+        </button>
+        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>
+          내 활동
+        </button>
+      </div>
+      {tab === 'open' ? (
+        <OpenList token={token} onAccepted={() => setTab('mine')} />
+      ) : (
+        <Activities token={token} schoolLevel={schoolLevel} />
+      )}
+    </>
+  )
+}
+
+function OpenList({ token, onAccepted }: { token: string; onAccepted: () => void }) {
+  const loc = useLocation()
+  const ready = loc.status !== 'pending'
+  const list = useQuery({
+    queryKey: ['help', 'open', token, loc.status, loc.lat, loc.lng],
+    queryFn: () => (loc.status === 'ok' ? fetchOpenHelpRequests(token, loc.lat, loc.lng) : fetchOpenHelpRequests(token)),
+    enabled: ready,
+    refetchInterval: 60_000,
+  })
+  const [busyId, setBusyId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const accept = async (r: HelpRequest) => {
+    if (!window.confirm(`${meetText(r.meetAt)}, ${r.place}에서 만나는 ${r.kindName} 요청을 수락할까요?`)) return
+    setBusyId(r.id)
+    setError(null)
+    try {
+      await acceptHelpRequest(token, r.id)
+      onAccepted()
+    } catch (e) {
+      setError(errorMessage(e))
+      list.refetch()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  if (!ready || list.isPending) return <div className="state">가까운 요청을 찾는 중…</div>
+  if (list.isError) return <div className="state">{errorMessage(list.error)}</div>
+  return (
+    <>
+      <p className="note" style={{ marginBottom: 10 }}>
+        {loc.status === 'ok' ? '내 위치에서 가까운 순이에요.' : '위치를 몰라서 만날 시간 순으로 보여 드려요.'} 수락하면 어르신 이름과
+        연락처가 보여요.
+      </p>
+      {error && (
+        <div className="form-err" style={{ marginBottom: 10 }}>
+          {error}
+        </div>
+      )}
+      {list.data.length === 0 && <div className="state">지금은 기다리는 요청이 없어요.</div>}
+      {list.data.map((r) => (
+        <div key={r.id} className="card help-card">
+          <div className="help-card-top">
+            <b>{r.kindName}</b>
+            {r.distanceM !== null && <span className="badge b-free">{formatDistance(r.distanceM)}</span>}
+          </div>
+          <p className="help-when">{meetText(r.meetAt)}</p>
+          <p className="help-where">
+            <Icon name="pin" size={18} style={{ color: 'var(--pink)', flex: 'none' }} /> {r.place}
+          </p>
+          {r.memo && (
+            <p className="note" style={{ marginTop: 6 }}>
+              {r.memo}
+            </p>
+          )}
+          <button className="btn btn-teal btn-sm" style={{ marginTop: 12 }} disabled={busyId !== null} onClick={() => accept(r)}>
+            {busyId === r.id ? '수락하는 중…' : '제가 도와드릴게요'}
+          </button>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function Activities({ token, schoolLevel }: { token: string; schoolLevel: SchoolLevel }) {
+  const list = useQuery({ queryKey: ['help', 'activities', token], queryFn: () => fetchMyActivities(token) })
+  const now = list.dataUpdatedAt // 목록을 받은 시각 기준
+  const [busyId, setBusyId] = useState<number | null>(null)
+
+  const act = async (id: number, action: () => Promise<unknown>, ask: string) => {
+    if (!window.confirm(ask)) return
+    setBusyId(id)
+    try {
+      await action()
+      list.refetch()
+    } catch (e) {
+      window.alert(errorMessage(e))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  if (list.isPending) return <div className="state">불러오는 중…</div>
+  if (list.isError) return <div className="state">{errorMessage(list.error)}</div>
+  const confirmed = list.data.filter((r) => r.status === 'CONFIRMED')
+  const hours = confirmed.reduce((s, r) => s + Number(r.hours ?? 0), 0)
+  return (
+    <>
+      <div className="card help-sum">
+        <div>
+          <span className="note">확인된 {CREDIT_NAMES[schoolLevel]}</span>
+          <b>
+            {confirmed.length}번 · {hours}시간
+          </b>
+        </div>
+        {confirmed.length > 0 && (
+          <Link to="/help/certificate" className="btn btn-tline btn-sm" style={{ width: 'auto', padding: '0 16px' }}>
+            확인서 보기
+          </Link>
+        )}
+      </div>
+      {list.data.length === 0 && <div className="state">아직 수락한 도움이 없어요.</div>}
+      {list.data.map((r) => {
+        const started = new Date(r.meetAt).getTime() <= now
+        return (
+          <div key={r.id} className={`card help-card${r.status === 'CANCELED' ? ' dim' : ''}`}>
+            <div className="help-card-top">
+              <b>{r.kindName}</b>
+              <StatusPill r={r} />
+            </div>
+            <p className="help-when">{meetText(r.meetAt)}</p>
+            <p className="help-where">
+              <Icon name="pin" size={18} style={{ color: 'var(--pink)', flex: 'none' }} /> {r.place}
+            </p>
+            {r.status === 'MATCHED' && (
+              <div className="tip" style={{ marginTop: 10, display: 'block' }}>
+                {r.requesterName ?? '어르신'}님{r.contact ? ` · ${r.contact}` : ''}
+                {r.memo && <div style={{ fontWeight: 600, marginTop: 4 }}>{r.memo}</div>}
+              </div>
+            )}
+            {r.status === 'CONFIRMED' && <p className="form-ok">{r.hours}시간 인정됐어요.</p>}
+            {r.status === 'DONE' && (
+              <p className="note" style={{ marginTop: 8 }}>
+                운영자가 확인하면 확인서에 들어가요.
+              </p>
+            )}
+            {r.status === 'MATCHED' && (
+              <div className="h-act">
+                <button
+                  className="btn btn-line"
+                  disabled={busyId !== null}
+                  onClick={() => act(r.id, () => giveUpHelpRequest(token, r.id), '못 가게 됐나요? 다른 학생이 도울 수 있게 돌려놓을게요.')}
+                >
+                  못 가요
+                </button>
+                <button
+                  className="btn btn-teal"
+                  disabled={busyId !== null || !started}
+                  onClick={() => act(r.id, () => doneHelpRequest(token, r.id), '도움을 마쳤나요?')}
+                >
+                  도움 마침
+                </button>
+              </div>
+            )}
+            {r.status === 'MATCHED' && !started && <p className="form-hint">만날 시간이 지나면 '도움 마침'을 누를 수 있어요.</p>}
+          </div>
+        )
+      })}
+    </>
   )
 }

@@ -17,6 +17,7 @@ import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { timeAgo } from '../lib/format'
 import AdminAccountsTab from './AdminAccountsTab'
+import { AdminDocsTab, AdminHelpTab } from './AdminHelpTab'
 import { KEYS, useStored } from '../lib/storage'
 
 const PROVIDER_NAMES = { LOCAL: '아이디', KAKAO: '카카오', NAVER: '네이버', GOOGLE: '구글' } as const
@@ -25,10 +26,10 @@ const SOURCE_NAMES = { ADMIN: '직원 입력', SENSOR: '장치' } as const
 const dateText = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'
 
-type Tab = 'hospitals' | 'members' | 'accounts'
+type Tab = 'hospitals' | 'members' | 'help' | 'docs' | 'accounts'
 
 /**
- * 관리자 페이지: 운영자 로그인 → 병원 대기시간 / 회원 / 운영자 계정.
+ * 관리자 페이지: 운영자 로그인 → 병원 대기시간 / 회원 / 생활 도움 / 문서 쉽게 보기 / 운영자 계정.
  * 병원 계정(병원 직원)으로 들어오면 자기 병원 대기시간만 보임.
  */
 export default function AdminPage() {
@@ -52,6 +53,8 @@ function AdminHome({ token, logout }: { token: string; logout: () => void }) {
     ? [
         ['hospitals', '병원 대기시간'],
         ['members', '회원'],
+        ['help', '생활 도움'],
+        ['docs', '문서 쉽게 보기'],
         ['accounts', '운영자 계정'],
       ]
     : [['hospitals', '우리 병원 대기시간']]
@@ -84,6 +87,10 @@ function AdminHome({ token, logout }: { token: string; logout: () => void }) {
           <HospitalsTab token={token} onError={onError} single={!isSuper} />
         ) : shown === 'members' ? (
           <MembersTab token={token} onError={onError} />
+        ) : shown === 'help' ? (
+          <AdminHelpTab token={token} onError={onError} />
+        ) : shown === 'docs' ? (
+          <AdminDocsTab token={token} onError={onError} />
         ) : (
           <AdminAccountsTab token={token} onError={onError} />
         )}

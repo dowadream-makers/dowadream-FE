@@ -7,6 +7,7 @@ import DocumentPage from './pages/DocumentPage'
 import EmergencyPage from './pages/EmergencyPage'
 import FindIdPage from './pages/FindIdPage'
 import FindPasswordPage from './pages/FindPasswordPage'
+import HelpCertificatePage from './pages/HelpCertificatePage'
 import HelpPage from './pages/HelpPage'
 import HomePage from './pages/HomePage'
 import HospitalDetailPage from './pages/HospitalDetailPage'
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="find-password" element={<FindPasswordPage />} />
         <Route path="document" element={<DocumentPage />} /> {/* 16 */}
         <Route path="help" element={<HelpPage />} /> {/* 17 */}
+        <Route path="help/certificate" element={<HelpCertificatePage />} />
         <Route path="terms" element={<TermsPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="*" element={<HomePage />} />

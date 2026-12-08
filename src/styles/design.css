@@ -313,3 +313,48 @@ button.row:last-child{border-bottom:0}
 .admin-pick{position:absolute;left:0;right:0;top:44px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .admin-pick button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-weight:700}
 .admin-pick button:hover{background:var(--blush)}
+
+/* 17 생활 도움 ↔ 학생 봉사 */
+.help-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.help-two b{font-size:18px;font-weight:900;display:block;margin-bottom:4px}
+.help-role{display:flex;align-items:center;gap:14px;min-height:84px;padding:0 18px;border-radius:20px;border:2px solid var(--line);background:#fff;text-align:left;color:var(--teal-ink)}
+.help-role span{display:flex;flex-direction:column;color:var(--ink)}
+.help-role b{font-size:21px;font-weight:900}
+.help-role small{font-size:15px;font-weight:700;color:var(--ink-2)}
+.help-role.on{border-color:var(--pink);background:var(--blush);color:var(--pink)}
+.help-seg3{grid-template-columns:repeat(3,1fr)}
+.help-hours{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.help-hours .chip{min-height:50px;font-size:17px;justify-content:center;padding:0 6px}
+.chips.sm .chip{justify-content:center}
+.help-form .chip{padding:0 10px;gap:6px}
+.large-text .help-form .chip{font-size:16px}
+.large-text .help-hours .chip{font-size:15px;padding:0 2px}
+.help-card{margin-bottom:12px}
+.help-card.dim{opacity:.6}
+.help-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.help-card-top b{font-size:20px;font-weight:900}
+.help-when{font-size:18px;font-weight:800;margin-top:6px}
+.help-where{display:flex;align-items:center;gap:4px;font-size:17px;font-weight:700;color:var(--ink-2);margin-top:2px}
+.help-sum{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.help-sum b{display:block;font-size:22px;font-weight:900}
+
+/* 활동 확인서 (인쇄용) */
+.cert{background:#fff;border:2px solid var(--line);border-radius:18px;padding:22px 18px;color:#111}
+.cert-brand{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900}
+.cert h1{font-size:26px;font-weight:900;text-align:center;margin:14px 0 16px;letter-spacing:2px}
+.cert dl div{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid #eee;font-size:16px}
+.cert dt{width:72px;flex:none;color:var(--ink-2);font-weight:700}
+.cert dd{font-weight:800}
+.cert table{width:100%;border-collapse:collapse;margin-top:14px;font-size:14px}
+.cert th,.cert td{border:1px solid #ddd;padding:6px;text-align:left;vertical-align:top}
+.cert th{background:#faf5f7}
+.cert-foot{margin-top:18px;text-align:center;font-weight:800;line-height:1.6}
+.cert-note{margin-top:10px;font-size:13px;color:var(--ink-2);line-height:1.5}
+@media print{
+  body{background:#fff}
+  .no-print,.tabbar{display:none !important}
+  .frame{max-width:none;min-height:0;background:#fff;zoom:1 !important}
+  .cert{border:0;padding:0}
+}
+.admin-bar{height:10px;border-radius:5px;background:#F7EEF2;overflow:hidden;margin-top:5px}
+.admin-bar i{display:block;height:100%;background:var(--teal);border-radius:5px}

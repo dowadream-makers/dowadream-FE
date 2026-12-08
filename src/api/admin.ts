@@ -28,7 +28,8 @@ export type AdminHospital = {
   waiting: Waiting | null
 }
 
-async function request<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
+/** 토큰을 붙여 JSON을 주고받기 (운영자·회원 토큰 모두). 생활 도움 API도 씀 */
+export async function request<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
   let res: Response
   try {
     res = await fetch(`${BASE_URL}${path}`, {
@@ -88,3 +89,12 @@ export const changeAdminPassword = (token: string, id: number, password: string)
   request<void>('PUT', `/api/admin/accounts/${id}/password`, token, { password })
 
 export const deleteAdminAccount = (token: string, id: number) => request<void>('DELETE', `/api/admin/accounts/${id}`, token)
+
+export type DocumentStats = {
+  aiAvailable: boolean
+  limitPerHour: number
+  members14d: number
+  days: { date: string; text: number; image: number; failed: number; avgSeconds: number | null }[]
+}
+
+export const fetchDocumentStats = (token: string) => request<DocumentStats>('GET', '/api/admin/documents/stats', token)
