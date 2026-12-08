@@ -68,3 +68,23 @@ export const setHospitalWaiting = (token: string, id: number, people: number | n
 
 export const setConsultMinutes = (token: string, id: number, avgConsultMin: number) =>
   request<AdminHospital>('PUT', `/api/admin/hospitals/${id}/consult-minutes`, token, { avgConsultMin })
+
+/** 운영자 계정. hospitalId가 null이면 전체 관리자, 있으면 그 병원 직원 계정 */
+export type AdminAccount = {
+  id: number
+  loginId: string
+  hospitalId: number | null
+  hospitalName: string | null
+}
+
+export const fetchAdminMe = (token: string) => request<AdminAccount>('GET', '/api/admin/me', token)
+
+export const fetchAdminAccounts = (token: string) => request<AdminAccount[]>('GET', '/api/admin/accounts', token)
+
+export const createAdminAccount = (token: string, loginId: string, password: string, hospitalId: number) =>
+  request<AdminAccount>('POST', '/api/admin/accounts', token, { loginId, password, hospitalId })
+
+export const changeAdminPassword = (token: string, id: number, password: string) =>
+  request<void>('PUT', `/api/admin/accounts/${id}/password`, token, { password })
+
+export const deleteAdminAccount = (token: string, id: number) => request<void>('DELETE', `/api/admin/accounts/${id}`, token)

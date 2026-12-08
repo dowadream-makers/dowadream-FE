@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import {
   adminLogin,
   fetchAdminHospitals,
+  fetchAdminMe,
   fetchAdminMembers,
   renameMember,
   setConsultMinutes,
@@ -15,6 +16,7 @@ import { ApiError, errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { timeAgo } from '../lib/format'
+import AdminAccountsTab from './AdminAccountsTab'
 import { KEYS, useStored } from '../lib/storage'
 
 const PROVIDER_NAMES = { LOCAL: '아이디', KAKAO: '카카오', NAVER: '네이버', GOOGLE: '구글' } as const
@@ -23,39 +25,68 @@ const SOURCE_NAMES = { ADMIN: '직원 입력', SENSOR: '장치' } as const
 const dateText = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'
 
-/** 관리자 페이지: 운영자 로그인 → 회원 관리 / 병원 대기시간 관리 */
+type Tab = 'hospitals' | 'members' | 'accounts'
+
+/**
+ * 관리자 페이지: 운영자 로그인 → 병원 대기시간 / 회원 / 운영자 계정.
+ * 병원 계정(병원 직원)으로 들어오면 자기 병원 대기시간만 보임.
+ */
 export default function AdminPage() {
   const [token, setToken] = useStored(KEYS.adminToken)
-  const [tab, setTab] = useState<'members' | 'hospitals'>('hospitals')
-
   if (!token) return <AdminLogin onLogin={setToken} />
+  return <AdminHome token={token} logout={() => setToken(null)} />
+}
 
-  /** 토큰이 만료(12시간)되면 로그인 화면으로 */
+function AdminHome({ token, logout }: { token: string; logout: () => void }) {
+  const [tab, setTab] = useState<Tab>('hospitals')
+  /** 토큰이 만료(12시간)되거나 계정이 지워지면 로그인 화면으로 */
   const onError = (e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) setToken(null)
+    if (e instanceof ApiError && e.status === 401) logout()
   }
+  const me = useQuery({
+    queryKey: ['admin', 'me', token],
+    queryFn: () => fetchAdminMe(token).catch((e) => (onError(e), Promise.reject(e))),
+  })
+  const isSuper = me.data ? me.data.hospitalId === null : false
+  const tabs: [Tab, string][] = isSuper
+    ? [
+        ['hospitals', '병원 대기시간'],
+        ['members', '회원'],
+        ['accounts', '운영자 계정'],
+      ]
+    : [['hospitals', '우리 병원 대기시간']]
+  const shown = isSuper ? tab : 'hospitals'
 
   return (
     <div className="admin">
       <header className="admin-head">
         <div className="brand">
           <Icon name="logo" size={30} height={28} />
-          도와드림 <span className="pill pill-blush">운영자</span>
+          도와드림 <span className="pill pill-blush">{me.data?.hospitalName ?? '운영자'}</span>
         </div>
         <nav className="admin-tabs">
-          <button aria-pressed={tab === 'hospitals'} onClick={() => setTab('hospitals')}>
-            병원 대기시간
-          </button>
-          <button aria-pressed={tab === 'members'} onClick={() => setTab('members')}>
-            회원
-          </button>
+          {tabs.map(([key, label]) => (
+            <button key={key} aria-pressed={shown === key} onClick={() => setTab(key)}>
+              {label}
+            </button>
+          ))}
         </nav>
-        <button className="admin-link" onClick={() => setToken(null)}>
-          로그아웃
+        <button className="admin-link" onClick={logout}>
+          {me.data ? `${me.data.loginId} 로그아웃` : '로그아웃'}
         </button>
       </header>
       <main className="admin-main">
-        {tab === 'hospitals' ? <HospitalsTab token={token} onError={onError} /> : <MembersTab token={token} onError={onError} />}
+        {me.isPending ? (
+          <div className="state">불러오는 중…</div>
+        ) : me.isError ? (
+          <div className="state">{errorMessage(me.error)}</div>
+        ) : shown === 'hospitals' ? (
+          <HospitalsTab token={token} onError={onError} single={!isSuper} />
+        ) : shown === 'members' ? (
+          <MembersTab token={token} onError={onError} />
+        ) : (
+          <AdminAccountsTab token={token} onError={onError} />
+        )}
       </main>
     </div>
   )
@@ -104,7 +135,7 @@ type TabProps = { token: string; onError: (e: unknown) => void }
 
 // ── 병원 대기시간 ──
 
-function HospitalsTab({ token, onError }: TabProps) {
+function HospitalsTab({ token, onError, single }: TabProps & { single?: boolean }) {
   const [q, setQ] = useState('')
   const [onlyShown, setOnlyShown] = useState(false)
   const query = useQuery({
@@ -117,23 +148,27 @@ function HospitalsTab({ token, onError }: TabProps) {
 
   return (
     <>
-      <div className="admin-stats">
-        <Stat label="노원구 병원" value={`${all.length}곳`} />
-        <Stat label="지금 앱에 대기 정보가 보이는 곳" value={`${all.filter((h) => h.waiting).length}곳`} />
-        <Stat label="직원 입력" value={`${all.filter((h) => h.waiting?.source === 'ADMIN').length}곳`} />
-        <Stat label="장치" value={`${all.filter((h) => h.waiting?.source === 'SENSOR').length}곳`} />
-      </div>
+      {!single && (
+        <div className="admin-stats">
+          <Stat label="노원구 병원" value={`${all.length}곳`} />
+          <Stat label="지금 앱에 대기 정보가 보이는 곳" value={`${all.filter((h) => h.waiting).length}곳`} />
+          <Stat label="직원 입력" value={`${all.filter((h) => h.waiting?.source === 'ADMIN').length}곳`} />
+          <Stat label="장치" value={`${all.filter((h) => h.waiting?.source === 'SENSOR').length}곳`} />
+        </div>
+      )}
       <p className="note" style={{ margin: '0 0 12px' }}>
-        직원이 넣은 대기 인원은 30분 동안 앱에 보이고, 그 뒤엔 장치 값이나 "정보 없음"으로 돌아가요. 예상 시간 = 대기 인원 × 평균
-        진료시간 ÷ 의사 수 (5분 단위 올림).
+        직원이 넣은 대기 인원은 30분 동안 앱에 보이고, 그 뒤엔 장치 값이나 "정보 없음"으로 돌아가요. 예상 시간 = 대기 인원 × 평균 진료시간 ÷
+        의사 수 (5분 단위 올림).
       </p>
-      <div className="admin-tools">
-        <input className="admin-input" placeholder="병원 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="admin-check">
-          <input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} />
-          대기 정보가 보이는 곳만
-        </label>
-      </div>
+      {!single && (
+        <div className="admin-tools">
+          <input className="admin-input" placeholder="병원 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label className="admin-check">
+            <input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} />
+            대기 정보가 보이는 곳만
+          </label>
+        </div>
+      )}
       {query.isPending ? (
         <div className="state">불러오는 중…</div>
       ) : query.isError ? (
@@ -156,7 +191,11 @@ function HospitalsTab({ token, onError }: TabProps) {
               ))}
             </tbody>
           </table>
-          {rows.length > 200 && <p className="note" style={{ padding: 12 }}>{rows.length}곳 중 200곳만 보여요. 이름으로 찾아 주세요.</p>}
+          {rows.length > 200 && (
+            <p className="note" style={{ padding: 12 }}>
+              {rows.length}곳 중 200곳만 보여요. 이름으로 찾아 주세요.
+            </p>
+          )}
           {rows.length === 0 && <div className="state">맞는 병원이 없어요.</div>}
         </div>
       )}
@@ -225,7 +264,11 @@ function HospitalRow({ h, token, onError, onSaved }: TabProps & { h: AdminHospit
             value={people}
             onChange={(e) => setPeople(e.target.value)}
           />
-          <button className="admin-btn" disabled={busy || people === ''} onClick={() => run(() => setHospitalWaiting(token, h.id, Number(people)))}>
+          <button
+            className="admin-btn"
+            disabled={busy || people === ''}
+            onClick={() => run(() => setHospitalWaiting(token, h.id, Number(people)))}
+          >
             저장
           </button>
           {h.adminWaiting !== null && (
@@ -248,7 +291,11 @@ function HospitalRow({ h, token, onError, onSaved }: TabProps & { h: AdminHospit
             onChange={(e) => setMinutes(e.target.value)}
           />
           {Number(minutes) !== h.avgConsultMin && (
-            <button className="admin-btn" disabled={busy || minutes === ''} onClick={() => run(() => setConsultMinutes(token, h.id, Number(minutes)))}>
+            <button
+              className="admin-btn"
+              disabled={busy || minutes === ''}
+              onClick={() => run(() => setConsultMinutes(token, h.id, Number(minutes)))}
+            >
               저장
             </button>
           )}
@@ -352,7 +399,11 @@ function MemberRow({ m, token, onError, onSaved }: TabProps & { m: AdminMember; 
         {editing ? (
           <div className="admin-inline">
             <input className="admin-input" maxLength={20} value={nickname} onChange={(e) => setNickname(e.target.value)} />
-            <button className="admin-btn" disabled={busy || !nickname.trim()} onClick={() => run(() => renameMember(token, m.id, nickname))}>
+            <button
+              className="admin-btn"
+              disabled={busy || !nickname.trim()}
+              onClick={() => run(() => renameMember(token, m.id, nickname))}
+            >
               저장
             </button>
             <button className="admin-link" onClick={() => (setEditing(false), setNickname(m.nickname))}>

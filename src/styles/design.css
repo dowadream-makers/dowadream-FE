@@ -310,3 +310,6 @@ button.row:last-child{border-bottom:0}
 .terms-doc h2{font-size:21px;font-weight:900;margin-bottom:6px}
 .terms-doc h3{font-size:18px;font-weight:900;margin:12px 0 4px}
 .terms-doc p{font-size:17px;line-height:1.6;color:var(--ink);margin-bottom:6px}
+.admin-pick{position:absolute;left:0;right:0;top:44px;z-index:5;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
+.admin-pick button{display:block;width:100%;text-align:left;border:0;background:#fff;padding:9px 12px;font-weight:700}
+.admin-pick button:hover{background:var(--blush)}
