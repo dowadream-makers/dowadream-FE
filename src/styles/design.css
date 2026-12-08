@@ -167,6 +167,41 @@ button{cursor:pointer}
 /* "Aa 글자 크게": 시안이 px 단위라 화면 전체를 확대합니다. */
 .large-text .frame{zoom:1.15}
 
+/* 좁은 화면·글자 크게·휴대폰 글자 크기 설정에서 낱말이 한 글자씩 꺾이지 않게 (12/7 회의: 아이폰 SE·16, 갤럭시 A55)
+   - 한글은 낱말 단위로만 줄바꿈, 너무 긴 낱말만 어쩔 수 없이 자름
+   - 짧은 버튼·이름표는 한 줄로 두고, 자리가 모자라면 줄 전체가 아래로 내려감 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.frame,.overlay{word-break:keep-all;overflow-wrap:break-word}
+.brand,.font-btn,.out-pill,.pill,.badge,.tab,.seg > *{white-space:nowrap}
+.appbar{gap:8px}
+.btn-main{text-align:left;line-height:1.25}
+.home-region{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;margin-top:6px}
+.home-region-name{display:flex;align-items:center;gap:6px;font-size:30px;font-weight:900;letter-spacing:-.5px;white-space:nowrap}
+.home-sub{font-size:15px;color:var(--ink-2);margin-top:10px;font-weight:600;padding-right:84px}
+.tile span{text-align:center;padding:0 6px}
+@media (max-width:400px){
+  .appbar,.content,.bottom-bar{padding-left:16px;padding-right:16px}
+  .btn-main{padding:0 14px 0 16px;gap:10px;font-size:22px}
+  .btn-main > svg:first-child{width:34px;height:34px}
+  .home-region-name{font-size:27px}
+}
+.large-text .appbar,.large-text .content,.large-text .bottom-bar{padding-left:14px;padding-right:14px}
+.large-text .btn-main{font-size:21px}
+.large-text .home-region-name{font-size:24px}
+.large-text .out-pill{padding:0 10px 0 14px;font-size:16px}
+@media (max-width:400px){
+  .large-text .tile{font-size:18px}
+  .large-text .font-btn{padding:0 12px}
+  .large-text .ab-title{font-size:19px}
+}
+.ab-title{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ab-title svg,.font-btn{flex:none}
+@media (max-width:360px){
+  .font-btn{padding:0 12px}
+  .brand{font-size:21px}
+  .large-text .appbar .brand svg{width:28px}
+}
+
 /* 시트·모달: 화면 위에 겹쳐 띄움 */
 .overlay{position:fixed;inset:0;z-index:50;max-width:430px;margin:0 auto}
 .dim{position:absolute;inset:0;background:rgba(31,31,31,.45)}
@@ -257,3 +292,21 @@ button.row:last-child{border-bottom:0}
 .doc-live{margin-top:14px;text-align:left;background:var(--cream);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .doc-live-h{font-size:14px;font-weight:800;color:var(--teal-ink);margin-bottom:4px}
 .doc-live pre{margin:0;font:inherit;font-size:15px;line-height:1.5;color:var(--ink-2);white-space:pre-wrap;word-break:keep-all}
+
+/* 처음 이용 안내 (TermsGate) · 약관 보기 (/terms) */
+.terms-sheet{max-height:92dvh;overflow-y:auto}
+.terms-h{font-size:24px;font-weight:900;line-height:1.35;margin-bottom:12px}
+.terms-list{list-style:none;display:flex;flex-direction:column;gap:2px}
+.terms-list li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #F3EAEE}
+.terms-list b{font-size:18px;font-weight:900}
+.terms-list p{font-size:16px;color:var(--ink-2);font-weight:600;line-height:1.45;margin-top:2px}
+.terms-req,.terms-opt{display:inline-block;font-size:13px;font-weight:900;border-radius:8px;padding:1px 7px;vertical-align:2px;white-space:nowrap}
+.terms-req{background:var(--blush);color:var(--pink-ink)}
+.terms-opt{background:var(--teal-soft);color:var(--teal-ink)}
+.terms-see{flex:none;font-size:16px;font-weight:800;color:var(--teal-ink);padding:8px 4px;text-decoration:underline}
+.terms-check{display:flex;gap:10px;align-items:flex-start;margin:14px 0 12px;font-size:17px;font-weight:800;line-height:1.45;cursor:pointer}
+.terms-check input{width:26px;height:26px;flex:none;accent-color:var(--pink);margin-top:1px}
+.terms-doc{margin-bottom:14px}
+.terms-doc h2{font-size:21px;font-weight:900;margin-bottom:6px}
+.terms-doc h3{font-size:18px;font-weight:900;margin:12px 0 4px}
+.terms-doc p{font-size:17px;line-height:1.6;color:var(--ink);margin-bottom:6px}

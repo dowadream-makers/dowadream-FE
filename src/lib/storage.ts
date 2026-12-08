@@ -7,6 +7,8 @@ export const KEYS = {
   region: 'dowadream.region',
   login: 'dowadream.login',
   adminToken: 'dowadream.adminToken',
+  /** 처음 이용 안내에 동의한 약관 버전 (lib/terms.ts TERMS_VERSION) */
+  termsAgreed: 'dowadream.termsAgreed',
 } as const
 
 const listeners = new Set<() => void>()

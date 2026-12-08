@@ -17,8 +17,8 @@ export default function HomePage() {
       <AppBar right={<FontButton />} />
       <div className="content">
         <span className="pill pill-blush">현재 지역</span>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 30, fontWeight: 900, letterSpacing: -0.5 }}>
+        <div className="home-region">
+          <div className="home-region-name">
             <Icon name="pin" size={30} style={{ color: 'var(--pink)' }} />
             {region}
           </div>
@@ -31,7 +31,7 @@ export default function HomePage() {
           <h2 style={{ fontSize: 31, fontWeight: 900, letterSpacing: -0.8 }}>
             <span className="h-under">어디가 불편하세요?</span>
           </h2>
-          <p style={{ fontSize: 15, color: 'var(--ink-2)', marginTop: 10, fontWeight: 600, whiteSpace: 'nowrap' }}>
+          <p className="home-sub">
             증상이나 병원 이름으로 찾아보세요.
           </p>
           <Icon name="hospital-ill" size={88} height={66} style={{ position: 'absolute', right: -6, top: 44 }} />
@@ -55,11 +55,11 @@ export default function HomePage() {
         <div className="tiles">
           <Link to="/document" className="tile">
             <Icon name="doc-ill" size={62} />
-            <span>문서 쉽게 보기 ›</span>
+            <span>문서 쉽게 보기&nbsp;›</span>
           </Link>
           <Link to="/help" className="tile">
             <Icon name="help-ill" size={62} />
-            <span>생활 도움 요청 ›</span>
+            <span>생활 도움 요청&nbsp;›</span>
           </Link>
         </div>
         <Link to="/emergency" className="bar119">

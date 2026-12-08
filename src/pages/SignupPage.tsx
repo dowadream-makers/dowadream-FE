@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { HANGUL, HANGUL_ID_MSG, isLoginIdAvailable, LOGIN_ID_RULE, signUp } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
@@ -150,6 +151,12 @@ export default function SignupPage() {
           <div className="form-err" role="alert" style={{ marginTop: 14 }}>
             {error}
           </div>
+        )}
+        {step === 2 && (
+          <p className="note" style={{ marginTop: 16 }}>
+            가입하면 <Link to="/terms#service" className="terms-see">이용약관</Link>과 <Link to="/terms#privacy" className="terms-see">개인정보 처리 안내</Link>에
+            동의한 것으로 봐요.
+          </p>
         )}
         <button type="submit" className="btn btn-pink" style={{ marginTop: 20, marginBottom: 12 }} disabled={busy}>
           {step === 1 ? '다음' : busy ? '가입하는 중…' : '가입하기'}

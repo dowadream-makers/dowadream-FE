@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { updateNickname } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
@@ -34,6 +34,7 @@ export default function MyPage() {
       setSaving(false)
     }
   }
+  const navigate = useNavigate()
   const [region] = useRegion()
   const [regionOpen, setRegionOpen] = useState(false)
   const [open, setOpen] = useState<'settings' | 'visited' | 'about' | 'logout' | null>(null)
@@ -42,6 +43,7 @@ export default function MyPage() {
     { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처', onClick: () => setOpen('settings') },
     { icon: 'pin', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '검색 지역', d: region, onClick: () => setRegionOpen(true) },
     { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위', onClick: () => setOpen('about') },
+    { icon: 'shield', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '약관·개인정보 안내', d: '이용약관 · 개인정보 · 위치 정보', onClick: () => navigate('/terms') },
   ]
 
   return (
