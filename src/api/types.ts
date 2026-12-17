@@ -29,10 +29,11 @@ export interface Hospital {
 export interface Symptom {
   id: number
   name: string
-  category: string // '자주 찾는 증상' 이면 03 첫 화면
+  category: string // 부위 이름 (SYMPTOM_AREAS의 키)
   deptCode: string | null
   deptName: string | null
   emergency: boolean
+  featured?: boolean // true면 첫 화면 '어르신이 많이 찾는 증상'. 예전 서버엔 없음
 }
 
 export interface ApiErrorBody {

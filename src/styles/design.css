@@ -402,3 +402,10 @@ button.row:last-child{border-bottom:0}
 .large-text .help-q{font-size:24px}
 .large-text .help-opt{font-size:18px}
 .large-text .help-hours.big .help-opt{font-size:17px}
+
+/* 증상 찾기 부위 칸 (12/17, 부위 → 증상 2단계). 칩과 같은 모양, 3열 */
+.zones{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.chip.zone{justify-content:center;text-align:center;padding:0 6px;word-break:keep-all;font-size:17px}
+.chips.one{grid-template-columns:1fr}
+.link-row{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px;font-size:17px;font-weight:800;color:var(--teal-ink)}
+.link-row button{border:0;background:transparent;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px}
