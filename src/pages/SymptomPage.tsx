@@ -1,23 +1,33 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { errorMessage } from '../api/client'
-import { FEATURED_CATEGORY, useSymptoms } from '../api/symptoms'
+import { SYMPTOM_AREAS, isFeatured, useSymptoms } from '../api/symptoms'
 import type { Symptom } from '../api/types'
 import Icon from '../components/Icon'
 import { Modal, SoonSheet } from '../components/Overlay'
 import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
 import { SYMPTOM_GUIDES } from '../lib/symptomGuide'
 
-/** 03 증상 선택 · 04 증상 더 보기 · 05 확인 경고 */
+/** 03 증상 선택(많이 찾는 증상 + 부위 칸) · 04 부위별 증상(?area=) · 이름으로 찾기(?find=1) · 05 확인 경고 */
 export default function SymptomPage() {
   const { data, isPending, error, refetch } = useSymptoms()
   // 병원 검색에는 증상 하나만 쓰므로 하나만 고르게 함. 다른 것을 누르면 바뀐 것이 바로 보임
   const [picked, setPicked] = useState<Symptom | null>(null)
   const [voiceOpen, setVoiceOpen] = useState(false)
-  const [more, setMore] = useState(false)
   const [search, setSearch] = useState('')
   const [confirming, setConfirming] = useState(false)
   const navigate = useNavigate()
+  // 부위·찾기 화면은 주소에 남겨서 휴대폰 뒤로 가기로 첫 화면에 돌아오게 함
+  const [params, setParams] = useSearchParams()
+  const areaName = params.get('area')
+  const area = SYMPTOM_AREAS.find((a) => a.name === areaName)
+  const finding = params.get('find') === '1'
+
+  const open = (next: Record<string, string>) => {
+    setPicked(null)
+    setSearch('')
+    setParams(next)
+  }
 
   const toggle = (s: Symptom) => {
     if (s.emergency) return navigate('/emergency')
@@ -50,9 +60,20 @@ export default function SymptomPage() {
     navigate(`/hospitals?${qs}`)
   }
 
-  const featured = data?.filter((s) => s.category === FEATURED_CATEGORY) ?? []
-  const others = data?.filter((s) => s.category !== FEATURED_CATEGORY && s.name.includes(search.trim())) ?? []
-  const categories = [...new Set(others.map((s) => s.category))]
+  // 서버가 이미 많이 찾는 순으로 줌
+  const featured = data?.filter(isFeatured) ?? []
+  const inArea = area ? (data?.filter((s) => s.category === area.name) ?? []) : []
+  const areaDept = inArea.find((s) => s.deptName)?.deptName
+  const q = search.trim()
+  const found = q ? (data?.filter((s) => s.name.includes(q)) ?? []) : []
+  // 서버에 증상이 있는 부위만 칸으로 보여 줌(예전 서버에서도 빈 칸이 안 생기게)
+  const areas = SYMPTOM_AREAS.filter((a) => data?.some((s) => s.category === a.name))
+
+  const backPill = (
+    <button className="btn btn-line btn-sm" onClick={() => open({})}>
+      ‹ 다른 곳 고르기
+    </button>
+  )
 
   return (
     <Screen>
@@ -60,46 +81,60 @@ export default function SymptomPage() {
       <div className="content">
         {isPending && <p className="state">증상을 불러오는 중이에요…</p>}
         {error && <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />}
-        {data && !more && (
+        {data && area && (
+          <>
+            {backPill}
+            <h2 style={{ fontSize: 29, fontWeight: 900, letterSpacing: -0.6, marginTop: 16 }}>
+              <span className="h-under">{area.name}</span>
+            </h2>
+            <p className="muted" style={{ fontSize: 17, margin: '6px 0 14px', fontWeight: 600 }}>
+              {areaDept ? `${areaDept}로 안내해요. ` : ''}하나를 골라 주세요.
+            </p>
+            <div className="chips one">{inArea.map(chip)}</div>
+            {picked && <GuideCard symptom={picked} />}
+          </>
+        )}
+        {data && !area && finding && (
+          <>
+            {backPill}
+            <label className="field" style={{ marginTop: 14 }}>
+              <Icon name="search" size={22} style={{ color: 'var(--teal)' }} />
+              <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="증상 이름 (예: 소변, 잇몸)" />
+            </label>
+            {q && <div className="chips one" style={{ marginTop: 14 }}>{found.map(chip)}</div>}
+            {q && found.length === 0 && <p className="state">찾는 증상이 없어요. 아픈 곳을 눌러 골라 주세요.</p>}
+            {picked && <GuideCard symptom={picked} />}
+          </>
+        )}
+        {data && !area && !finding && (
           <>
             <h2 style={{ fontSize: 29, fontWeight: 900, letterSpacing: -0.6 }}>
               <span className="h-under">어디가 불편하세요?</span>
             </h2>
-            <p className="muted" style={{ fontSize: 16, margin: '6px 0 16px', fontWeight: 600 }}>
-              하나를 골라 주세요. 빨간 증상은 119 안내로 가요.
-            </p>
+            <div className="cat">어르신이 많이 찾는 증상</div>
             <div className="chips">{featured.map(chip)}</div>
             {picked && <GuideCard symptom={picked} />}
-            <button className="btn btn-line btn-sm" style={{ marginTop: 12 }} onClick={() => setMore(true)}>
-              다른 증상 더 보기 ▾
-            </button>
-            <button
-              className="btn btn-sm"
-              onClick={() => setVoiceOpen(true)}
-              style={{ marginTop: 12, background: 'var(--teal-soft)', color: 'var(--teal-ink)', border: '2px dashed var(--teal)' }}
-            >
-              <Icon name="mic" />
-              말로 증상 말하기
-            </button>
-            <p className="note" style={{ textAlign: 'center', marginTop: 6 }}>
-              음성 인식 연동 확인 중
-            </p>
-          </>
-        )}
-        {data && more && (
-          <>
-            <label className="field">
-              <Icon name="search" size={22} style={{ color: 'var(--teal)' }} />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="증상 이름 찾기 (예: 눈, 소변, 귀)" />
-            </label>
-            {categories.map((c) => (
-              <div key={c}>
-                <div className="cat">{c}</div>
-                <div className="chips sm">{others.filter((s) => s.category === c).map(chip)}</div>
-              </div>
-            ))}
-            {categories.length === 0 && <p className="state">찾는 증상이 없어요.</p>}
-            {picked && <GuideCard symptom={picked} />}
+            <div className="cat" style={{ marginTop: 18 }}>
+              아픈 곳을 눌러 보세요
+            </div>
+            <div className="zones">
+              {areas.map((a) => (
+                <button key={a.name} className="chip zone" onClick={() => open({ area: a.name })}>
+                  {a.label}
+                </button>
+              ))}
+            </div>
+            <div className="link-row">
+              <button onClick={() => open({ find: '1' })}>
+                <Icon name="search" size={20} />
+                이름으로 찾기
+              </button>
+              <span aria-hidden>·</span>
+              <button onClick={() => setVoiceOpen(true)}>
+                <Icon name="mic" size={20} />
+                말로 찾기
+              </button>
+            </div>
           </>
         )}
       </div>
@@ -108,11 +143,7 @@ export default function SymptomPage() {
           {picked ? `${picked.name} · 병원 찾기` : '증상을 골라 주세요'}
           {picked && <Icon name="next" size={22} />}
         </button>
-        {more ? (
-          <button className="btn btn-line btn-sm" style={{ marginTop: 10 }} onClick={() => setMore(false)}>
-            다른 증상 접기 ▴
-          </button>
-        ) : (
+        {!area && !finding && (
           <Link
             to="/emergency"
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12, fontSize: 17, fontWeight: 800, color: 'var(--red-ink)' }}

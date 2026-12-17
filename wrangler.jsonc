@@ -1,0 +1,17 @@
+// Cloudflare Workers Builds 설정 (실제 서비스 배포는 GitHub Actions → Firebase).
+// 이 파일이 없으면 main은 wrangler가 자동 설정으로 배포하지만,
+// main 외 브랜치(PR)의 배포 명령 `npx wrangler preview`는 `previews` 칸이 없다며 실패한다.
+// 아래 값은 main 자동 설정이 만들던 값과 같다.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dowadream-fe",
+  "compatibility_date": "2026-12-03",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "previews": {}
+}
