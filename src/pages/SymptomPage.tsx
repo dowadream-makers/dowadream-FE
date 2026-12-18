@@ -120,6 +120,9 @@ export default function SymptomPage() {
             <div className="zones">
               {areas.map((a) => (
                 <button key={a.name} className="chip zone" onClick={() => open({ area: a.name })}>
+                  <span className="zone-emoji" aria-hidden>
+                    {a.emoji}
+                  </span>
                   {a.label}
                 </button>
               ))}

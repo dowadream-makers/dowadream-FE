@@ -330,7 +330,7 @@ button.row:last-child{border-bottom:0}
 .large-text .help-form .chip{font-size:16px}
 .large-text .help-hours .chip{font-size:15px;padding:0 2px}
 .help-card{margin-bottom:12px}
-.help-card.dim{opacity:.6}
+.help-card.canceled{opacity:.6} /* .dim은 모달 뒷배경(화면 전체를 덮음)이라 쓰면 안 됨 */
 .help-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .help-card-top b{font-size:20px;font-weight:900}
 .help-when{font-size:18px;font-weight:800;margin-top:6px}
@@ -396,6 +396,29 @@ button.row:last-child{border-bottom:0}
 .help-summary dd{flex:1;font-size:20px;font-weight:900;line-height:1.4}
 .help-summary button{flex:none;border:0;background:var(--teal-soft);color:var(--teal-ink);border-radius:12px;min-height:40px;padding:0 12px;font-size:16px;font-weight:800}
 .voice-btn.big{width:100%;justify-content:center;min-height:60px;font-size:19px;border-radius:18px;margin-top:12px}
+/* 12/18 만날 날: 오늘·내일·모레 바로 누르기 + 달력(30일 안) */
+.help-day{flex-direction:column;gap:2px;line-height:1.2}
+.help-day b{font-size:21px;font-weight:900}
+.help-cal{background:#fff;border:2px solid var(--line);border-radius:22px;padding:10px 4px 14px}
+.help-cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 6px}
+.help-cal-top b{font-size:21px;font-weight:900}
+.help-cal-top button{width:52px;height:52px;border:0;border-radius:16px;background:var(--teal-soft);color:var(--teal-ink);display:grid;place-items:center}
+.help-cal-top button:disabled{opacity:.3}
+.help-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px} /* 375px 폭에서 날짜 칸 44px 이상 */
+.help-cal-w{text-align:center;font-size:16px;font-weight:800;color:var(--ink-2);padding:4px 0}
+.help-cal-d{min-height:52px;border:2px solid transparent;border-radius:14px;background:none;font-size:20px;font-weight:800;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1.1}
+.help-cal-d small{font-size:12px;font-weight:800;color:var(--teal-ink)}
+.help-cal-w.sun,.help-cal-d.sun{color:var(--red-ink)}
+.help-cal-w.sat,.help-cal-d.sat{color:var(--teal-ink)}
+.help-cal-d.today{border-color:var(--line)}
+.help-cal-d.on{background:var(--pink);border-color:var(--pink);color:#fff}
+.help-cal-d.on small{color:#fff}
+.help-cal-d:disabled{color:#C9C0C4;opacity:.6}
+.large-text .help-cal-d{font-size:18px;min-height:48px}
+.large-text .help-day b{font-size:19px}
+/* UI/UX Pro Max 점검(12/18): 새로 만든 칸에 누름·키보드 초점 표시 */
+.help-cal-d:not(:disabled):active,.help-cal-top button:not(:disabled):active,.chip.zone:active,.help-day:active{transform:scale(.96)}
+.help-cal-d:focus-visible,.help-cal-top button:focus-visible,.chip.zone:focus-visible,.help-day:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .help-sent{text-align:center;margin-bottom:16px}
 .help-sent b{display:block;font-size:23px;font-weight:900}
 .help-sent p{font-size:17px;color:var(--ink-2);font-weight:600;margin-top:6px}
@@ -404,8 +427,10 @@ button.row:last-child{border-bottom:0}
 .large-text .help-hours.big .help-opt{font-size:17px}
 
 /* 증상 찾기 부위 칸 (12/17, 부위 → 증상 2단계). 칩과 같은 모양, 3열 */
-.zones{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.chip.zone{justify-content:center;text-align:center;padding:0 6px;word-break:keep-all;font-size:17px}
+/* 12/18: 부위 옆에 그림 문자(사용자 QA). 3열은 글자+그림이 좁아 2열, 왼쪽 정렬(위 '많이 찾는 증상' 칩과 같은 줄 맞춤) */
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chip.zone{justify-content:flex-start;text-align:left;padding:0 10px;gap:8px;word-break:keep-all;font-size:18px}
+.zone-emoji{font-size:26px;line-height:1;flex:none;width:28px;text-align:center}
 .chips.one{grid-template-columns:1fr}
 .link-row{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px;font-size:17px;font-weight:800;color:var(--teal-ink)}
 .link-row button{border:0;background:transparent;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px}
