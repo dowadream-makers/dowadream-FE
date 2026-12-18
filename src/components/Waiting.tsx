@@ -16,6 +16,7 @@ export function LevelBadge({ waiting }: { waiting: Waiting | null }) {
 }
 
 export function People({ waiting, size }: { waiting: Waiting; size: number }) {
+  if (waiting.people === null) return null
   const count = Math.min(waiting.people, 4)
   return (
     <span className={`people ${LEVEL[waiting.level].people}`} aria-label={`${waiting.people}명`}>
@@ -47,10 +48,19 @@ export function WaitBox({ waiting, emptyText }: { waiting: Waiting | null; empty
         <People waiting={waiting} size={24} />
       </div>
       <div className="wait-r">
-        <div className="n">
-          {waiting.people}명<small>대기 중</small>
-        </div>
-        <div className="t">약 {waiting.minutes}분</div>
+        {waiting.people === null ? (
+          <>
+            <div className="n">약 {waiting.minutes}분</div>
+            <div className="t">병원 안내</div>
+          </>
+        ) : (
+          <>
+            <div className="n">
+              {waiting.people}명<small>대기 중</small>
+            </div>
+            <div className="t">약 {waiting.minutes}분</div>
+          </>
+        )}
       </div>
     </div>
   )

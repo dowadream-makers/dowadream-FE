@@ -434,3 +434,44 @@ button.row:last-child{border-bottom:0}
 .chips.one{grid-template-columns:1fr}
 .link-row{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px;font-size:17px;font-weight:800;color:var(--teal-ink)}
 .link-row button{border:0;background:transparent;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px}
+
+/* ── 병원 전용 관리 페이지 /hospital (12/18). 접수 데스크 PC·태블릿, 넓으면 2열 ── */
+.hosp-title{font-size:26px;font-weight:900;margin:0 0 14px}
+.hosp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;align-items:start}
+.hosp-col{display:grid;gap:16px;align-content:start}
+.hosp-card{padding:20px}
+.hosp-h{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:900;margin:0 0 12px}
+.hosp-num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--teal-soft);color:var(--teal-ink);font-size:16px}
+.hosp-now{margin-bottom:12px}
+.hosp-big{font-size:30px;font-weight:900;letter-spacing:-.5px}
+.hosp-em{font-size:24px;color:var(--pink-ink)}
+.hosp-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--amber-soft);color:var(--amber-ink);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:17px}
+.hosp-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.hosp-btn{min-height:52px;font-size:17px;border-radius:14px}
+.hosp-btn[aria-expanded=true]{border-color:var(--teal);color:var(--teal-ink)}
+.hosp-panel{margin-top:12px;padding:14px;border-radius:14px;background:#FFF7FA;border:1px solid var(--line)}
+.hosp-stepper{display:flex;align-items:center;gap:14px}
+.hosp-stepper .admin-btn{width:52px;height:52px;font-size:24px}
+.hosp-stepper b{font-size:26px;min-width:120px;text-align:center}
+.hosp-chip{min-height:44px;border:2px solid var(--line);background:#fff;border-radius:22px;padding:0 16px;font-weight:800;color:var(--ink-2)}
+.hosp-chip[aria-pressed=true],.hosp-chip[aria-selected=true]{border-color:var(--teal);background:var(--teal-soft);color:var(--teal-ink)}
+.hosp-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hosp-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px}
+.hosp-form label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.hosp-form .admin-input{height:44px;width:100%}
+.hosp-result{margin-top:12px;padding:14px;border-radius:14px;background:#fff;border:2px solid var(--blush);font-size:17px}
+.hosp-file{position:relative;overflow:hidden;cursor:pointer}
+.hosp-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.hosp-device{padding:12px 0;border-bottom:1px solid var(--line)}
+.hosp-device-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hosp-dot{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--ink-2);white-space:nowrap}
+.hosp-dot::before{content:'';width:12px;height:12px;border-radius:50%;background:#C9C9C9}
+.hosp-dot.on{color:var(--teal-ink)}
+.hosp-dot.on::before{background:var(--teal)}
+.hosp-confirm{margin-top:8px;padding:12px;border-radius:12px;background:var(--red-soft)}
+.hosp-key{padding:16px;border-radius:14px;background:var(--teal-soft);margin-bottom:12px}
+.hosp-steps{margin:0 0 10px;padding-left:20px;line-height:1.7}
+.hosp-copy{display:grid;grid-template-columns:80px 1fr auto;gap:8px;align-items:center;background:#fff;border-radius:10px;padding:6px 10px;margin-top:6px}
+.hosp-copy code{font-size:14px;word-break:break-all}
+.hosp-pick{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:12px 6px;font-size:16px}
+.hosp-pick:hover{background:var(--blush)}

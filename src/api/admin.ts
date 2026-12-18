@@ -67,8 +67,66 @@ export const fetchAdminHospitals = (token: string, q: string) =>
 export const setHospitalWaiting = (token: string, id: number, people: number | null) =>
   request<AdminHospital>('PUT', `/api/admin/hospitals/${id}/waiting`, token, { people })
 
-export const setConsultMinutes = (token: string, id: number, avgConsultMin: number) =>
-  request<AdminHospital>('PUT', `/api/admin/hospitals/${id}/consult-minutes`, token, { avgConsultMin })
+export const setConsultMinutes = (token: string, id: number, avgConsultMin: number, basis?: ConsultBasis) =>
+  request<AdminHospital>('PUT', `/api/admin/hospitals/${id}/consult-minutes`, token, { avgConsultMin, basis })
+
+// ── 병원 전용 페이지(/hospital, 12/18). 병원 계정은 자기 병원만 ──
+
+/** 한 분 진료 시간을 맞춘 근거. 병원 기록 파일 내용은 서버로 보내지 않고 숫자만 */
+export type ConsultBasis = {
+  method: 'MANUAL' | 'DAILY' | 'FILE'
+  count?: number | null
+  from?: string | null // YYYY-MM-DD
+  to?: string | null
+  updatedAt?: string | null // 응답에만
+}
+
+export type DeviceMode = 'NORMAL' | 'DEMO'
+
+export type AdminDevice = {
+  id: string
+  roomName: string | null
+  mode: DeviceMode
+  online: boolean
+  lastSeenAt: string | null
+  lastWaiting: number | null
+  fwVersion: string | null
+  lastRssi: number | null
+}
+
+export type HospitalPageData = {
+  hospital: AdminHospital
+  overrideMinutes: number | null
+  overrideUntil: string | null
+  waitingFactor: number
+  consultBasis: ConsultBasis | null
+  devices: AdminDevice[]
+  isSuper: boolean
+}
+
+export const fetchHospitalPage = (token: string, id: number) => request<HospitalPageData>('GET', `/api/admin/hospitals/${id}/page`, token)
+
+/** minutes가 null이면 풀기. holdMinutes: 30·60·120 */
+export const setWaitOverride = (token: string, id: number, minutes: number | null, holdMinutes = 30) =>
+  request<HospitalPageData>('PUT', `/api/admin/hospitals/${id}/override`, token, { minutes, holdMinutes })
+
+export const setWaitingFactor = (token: string, id: number, waitingFactor: number) =>
+  request<HospitalPageData>('PUT', `/api/admin/hospitals/${id}/waiting-factor`, token, { waitingFactor })
+
+export const createDevice = (token: string, hospitalId: number, roomName: string) =>
+  request<{ device: AdminDevice; key: string }>('POST', `/api/admin/hospitals/${hospitalId}/devices`, token, { roomName })
+
+export const renameDevice = (token: string, deviceId: string, roomName: string) =>
+  request<void>('PUT', `/api/admin/devices/${encodeURIComponent(deviceId)}`, token, { roomName })
+
+export const renewDeviceKey = (token: string, deviceId: string) =>
+  request<{ key: string }>('POST', `/api/admin/devices/${encodeURIComponent(deviceId)}/key`, token)
+
+export const deleteDevice = (token: string, deviceId: string) =>
+  request<void>('DELETE', `/api/admin/devices/${encodeURIComponent(deviceId)}`, token)
+
+export const setDeviceMode = (token: string, deviceId: string, mode: DeviceMode) =>
+  request<void>('PUT', `/api/admin/devices/${encodeURIComponent(deviceId)}/mode`, token, { mode })
 
 /** 운영자 계정. hospitalId가 null이면 전체 관리자, 있으면 그 병원 직원 계정 */
 export type AdminAccount = {

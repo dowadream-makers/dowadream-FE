@@ -3,10 +3,10 @@
 export type CrowdLevel = 'RELAXED' | 'NORMAL' | 'BUSY' | 'FULL'
 
 export interface Waiting {
-  people: number
+  people: number | null // 병원 안내(HOSPITAL)만 있고 인원 정보가 없으면 null
   minutes: number
   level: CrowdLevel
-  source: 'ADMIN' | 'SENSOR'
+  source: 'ADMIN' | 'SENSOR' | 'HOSPITAL' // HOSPITAL = 병원이 잠깐 정한 예상 시간(병원 안내)
   updatedAt: string // ISO, UTC
 }
 
