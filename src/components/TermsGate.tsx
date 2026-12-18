@@ -16,7 +16,7 @@ export default function TermsGate() {
   const [agreed, setAgreed] = useStored(KEYS.termsAgreed)
   const { pathname } = useLocation()
   const [checked, setChecked] = useState(false)
-  if (agreed === TERMS_VERSION || SKIP.some((p) => pathname.startsWith(p))) return null
+  if (agreed === TERMS_VERSION || SKIP.some((p) => pathname.startsWith(p)) || pathname === '/hospital') return null
 
   return (
     <div className="overlay" role="dialog" aria-modal aria-labelledby="terms-h">

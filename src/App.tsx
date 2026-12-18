@@ -12,6 +12,7 @@ import HelpPage from './pages/HelpPage'
 import HomePage from './pages/HomePage'
 import HospitalDetailPage from './pages/HospitalDetailPage'
 import HospitalListPage from './pages/HospitalListPage'
+import HospitalPage from './pages/HospitalPage'
 import LoginCallbackPage from './pages/LoginCallbackPage'
 import LoginPage from './pages/LoginPage'
 import MyPage from './pages/MyPage'
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="help/certificate" element={<HelpCertificatePage />} />
         <Route path="terms" element={<TermsPage />} />
         <Route path="admin" element={<AdminPage />} />
+        <Route path="hospital" element={<HospitalPage />} /> {/* 병원 전용 관리 페이지 */}
         <Route path="*" element={<HomePage />} />
       </Routes>
       <TermsGate />

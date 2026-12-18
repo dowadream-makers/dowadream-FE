@@ -104,8 +104,7 @@ export type HospitalPageData = {
   isSuper: boolean
 }
 
-export const fetchHospitalPage = (token: string, id: number) =>
-  request<HospitalPageData>('GET', `/api/admin/hospitals/${id}/page`, token)
+export const fetchHospitalPage = (token: string, id: number) => request<HospitalPageData>('GET', `/api/admin/hospitals/${id}/page`, token)
 
 /** minutes가 null이면 풀기. holdMinutes: 30·60·120 */
 export const setWaitOverride = (token: string, id: number, minutes: number | null, holdMinutes = 30) =>

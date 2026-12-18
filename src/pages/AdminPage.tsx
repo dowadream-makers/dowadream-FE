@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { Link, Navigate } from 'react-router'
 import {
   adminLogin,
   fetchAdminHospitals,
@@ -49,16 +50,16 @@ function AdminHome({ token, logout }: { token: string; logout: () => void }) {
     queryFn: () => fetchAdminMe(token).catch((e) => (onError(e), Promise.reject(e))),
   })
   const isSuper = me.data ? me.data.hospitalId === null : false
-  const tabs: [Tab, string][] = isSuper
-    ? [
-        ['hospitals', '병원 대기시간'],
-        ['members', '회원'],
-        ['help', '생활 도움'],
-        ['docs', '문서 쉽게 보기'],
-        ['accounts', '운영자 계정'],
-      ]
-    : [['hospitals', '우리 병원 대기시간']]
-  const shown = isSuper ? tab : 'hospitals'
+  const tabs: [Tab, string][] = [
+    ['hospitals', '병원 대기시간'],
+    ['members', '회원'],
+    ['help', '생활 도움'],
+    ['docs', '문서 쉽게 보기'],
+    ['accounts', '운영자 계정'],
+  ]
+  const shown = tab
+  // 병원 계정은 병원 전용 페이지로 (12/18)
+  if (me.data && !isSuper) return <Navigate to="/hospital" replace />
 
   return (
     <div className="admin">
@@ -84,7 +85,7 @@ function AdminHome({ token, logout }: { token: string; logout: () => void }) {
         ) : me.isError ? (
           <div className="state">{errorMessage(me.error)}</div>
         ) : shown === 'hospitals' ? (
-          <HospitalsTab token={token} onError={onError} single={!isSuper} />
+          <HospitalsTab token={token} onError={onError} />
         ) : shown === 'members' ? (
           <MembersTab token={token} onError={onError} />
         ) : shown === 'help' ? (
@@ -142,7 +143,7 @@ type TabProps = { token: string; onError: (e: unknown) => void }
 
 // ── 병원 대기시간 ──
 
-function HospitalsTab({ token, onError, single }: TabProps & { single?: boolean }) {
+function HospitalsTab({ token, onError }: TabProps) {
   const [q, setQ] = useState('')
   const [onlyShown, setOnlyShown] = useState(false)
   const query = useQuery({
@@ -155,27 +156,23 @@ function HospitalsTab({ token, onError, single }: TabProps & { single?: boolean 
 
   return (
     <>
-      {!single && (
-        <div className="admin-stats">
-          <Stat label="노원구 병원" value={`${all.length}곳`} />
-          <Stat label="지금 앱에 대기 정보가 보이는 곳" value={`${all.filter((h) => h.waiting).length}곳`} />
-          <Stat label="직원 입력" value={`${all.filter((h) => h.waiting?.source === 'ADMIN').length}곳`} />
-          <Stat label="장치" value={`${all.filter((h) => h.waiting?.source === 'SENSOR').length}곳`} />
-        </div>
-      )}
+      <div className="admin-stats">
+        <Stat label="노원구 병원" value={`${all.length}곳`} />
+        <Stat label="지금 앱에 대기 정보가 보이는 곳" value={`${all.filter((h) => h.waiting).length}곳`} />
+        <Stat label="직원 입력" value={`${all.filter((h) => h.waiting?.source === 'ADMIN').length}곳`} />
+        <Stat label="장치" value={`${all.filter((h) => h.waiting?.source === 'SENSOR').length}곳`} />
+      </div>
       <p className="note" style={{ margin: '0 0 12px' }}>
         직원이 넣은 대기 인원은 30분 동안 앱에 보이고, 그 뒤엔 장치 값이나 "정보 없음"으로 돌아가요. 예상 시간 = 대기 인원 × 평균 진료시간 ÷
         의사 수 (5분 단위 올림).
       </p>
-      {!single && (
-        <div className="admin-tools">
-          <input className="admin-input" placeholder="병원 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
-          <label className="admin-check">
-            <input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} />
-            대기 정보가 보이는 곳만
-          </label>
-        </div>
-      )}
+      <div className="admin-tools">
+        <input className="admin-input" placeholder="병원 이름으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
+        <label className="admin-check">
+          <input type="checkbox" checked={onlyShown} onChange={(e) => setOnlyShown(e.target.checked)} />
+          대기 정보가 보이는 곳만
+        </label>
+      </div>
       {query.isPending ? (
         <div className="state">불러오는 중…</div>
       ) : query.isError ? (
@@ -239,6 +236,9 @@ function HospitalRow({ h, token, onError, onSaved }: TabProps & { h: AdminHospit
         <div className="note">
           {h.typeName ?? ''} {h.address ?? ''}
         </div>
+        <Link className="admin-link" to={`/hospital?id=${h.id}`}>
+          병원 페이지 열기
+        </Link>
       </td>
       <td>{h.doctorTotal ?? '-'}</td>
       <td>
