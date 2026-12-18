@@ -17,6 +17,7 @@ import LoginPage from './pages/LoginPage'
 import MyPage from './pages/MyPage'
 import SignupPage from './pages/SignupPage'
 import SymptomPage from './pages/SymptomPage'
+import AboutPage from './pages/AboutPage'
 import TermsPage from './pages/TermsPage'
 
 // 화면 번호는 최종 시안(ux-v9/dowadream-final-screens.html) 기준
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="help" element={<HelpPage />} /> {/* 17 */}
         <Route path="help/certificate" element={<HelpCertificatePage />} />
         <Route path="terms" element={<TermsPage />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="*" element={<HomePage />} />
       </Routes>
