@@ -4,7 +4,7 @@ import { updateNickname } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
-import { Modal, Sheet, SoonSheet } from '../components/Overlay'
+import { Modal, SoonSheet } from '../components/Overlay'
 import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
@@ -37,12 +37,12 @@ export default function MyPage() {
   const navigate = useNavigate()
   const [region] = useRegion()
   const [regionOpen, setRegionOpen] = useState(false)
-  const [open, setOpen] = useState<'settings' | 'visited' | 'about' | 'logout' | null>(null)
+  const [open, setOpen] = useState<'settings' | 'visited' | 'logout' | null>(null)
 
   const rows = [
     { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처', onClick: () => setOpen('settings') },
     { icon: 'pin', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '검색 지역', d: region, onClick: () => setRegionOpen(true) },
-    { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위', onClick: () => setOpen('about') },
+    { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위', onClick: () => navigate('/about') },
     { icon: 'shield', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '약관·개인정보 안내', d: '이용약관 · 개인정보 · 위치 정보', onClick: () => navigate('/terms') },
   ]
 
@@ -155,20 +155,6 @@ export default function MyPage() {
           <br />
           자주 가는 병원은 별을 눌러 관심 병원에 모아 두세요.
         </SoonSheet>
-      )}
-      {open === 'about' && (
-        <Sheet title="서비스 안내" onClose={() => setOpen(null)}>
-          <ul style={{ fontSize: 17, fontWeight: 600, lineHeight: 1.6, padding: '6px 0 16px 20px' }}>
-            <li>도와드림은 증상에 맞는 진료과와 가까운 병원을 알려 드려요. 병을 진단하지는 않아요.</li>
-            <li>가기 전에 꼭 병원에 전화로 물어보세요.</li>
-            <li>병원 정보는 건강보험심사평가원·국립중앙의료원 자료예요. 시연용 가상 병원은 병원 정보 화면에 따로 적혀 있어요.</li>
-            <li>대기 인원은 병원에 둔 장치나 병원 직원이 알려 준 값이에요. 값이 없는 병원은 대기 칸을 비워 둬요. 참고로 전국 외래 평균 대기는 약 17분이에요(2024 의료서비스 경험조사).</li>
-            <li>위험한 증상은 119에 연락하세요.</li>
-          </ul>
-          <button className="btn btn-pink" onClick={() => setOpen(null)}>
-            알겠어요
-          </button>
-        </Sheet>
       )}
       {open === 'logout' && (
         <Modal onClose={() => setOpen(null)}>
