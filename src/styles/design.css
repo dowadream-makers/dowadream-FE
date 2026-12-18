@@ -399,15 +399,15 @@ button.row:last-child{border-bottom:0}
 /* 12/18 만날 날: 오늘·내일·모레 바로 누르기 + 달력(30일 안) */
 .help-day{flex-direction:column;gap:2px;line-height:1.2}
 .help-day b{font-size:21px;font-weight:900}
-.help-cal{background:#fff;border:2px solid var(--line);border-radius:22px;padding:10px 10px 14px}
-.help-cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.help-cal{background:#fff;border:2px solid var(--line);border-radius:22px;padding:10px 4px 14px}
+.help-cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;padding:0 6px}
 .help-cal-top b{font-size:21px;font-weight:900}
 .help-cal-top button{width:52px;height:52px;border:0;border-radius:16px;background:var(--teal-soft);color:var(--teal-ink);display:grid;place-items:center}
 .help-cal-top button:disabled{opacity:.3}
-.help-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.help-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px} /* 375px 폭에서 날짜 칸 44px 이상 */
 .help-cal-w{text-align:center;font-size:16px;font-weight:800;color:var(--ink-2);padding:4px 0}
 .help-cal-d{min-height:52px;border:2px solid transparent;border-radius:14px;background:none;font-size:20px;font-weight:800;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1.1}
-.help-cal-d small{font-size:11px;font-weight:800;color:var(--teal-ink)}
+.help-cal-d small{font-size:12px;font-weight:800;color:var(--teal-ink)}
 .help-cal-w.sun,.help-cal-d.sun{color:var(--red-ink)}
 .help-cal-w.sat,.help-cal-d.sat{color:var(--teal-ink)}
 .help-cal-d.today{border-color:var(--line)}
@@ -416,6 +416,9 @@ button.row:last-child{border-bottom:0}
 .help-cal-d:disabled{color:#C9C0C4;opacity:.6}
 .large-text .help-cal-d{font-size:18px;min-height:48px}
 .large-text .help-day b{font-size:19px}
+/* UI/UX Pro Max 점검(12/18): 새로 만든 칸에 누름·키보드 초점 표시 */
+.help-cal-d:not(:disabled):active,.help-cal-top button:not(:disabled):active,.chip.zone:active,.help-day:active{transform:scale(.96)}
+.help-cal-d:focus-visible,.help-cal-top button:focus-visible,.chip.zone:focus-visible,.help-day:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .help-sent{text-align:center;margin-bottom:16px}
 .help-sent b{display:block;font-size:23px;font-weight:900}
 .help-sent p{font-size:17px;color:var(--ink-2);font-weight:600;margin-top:6px}
