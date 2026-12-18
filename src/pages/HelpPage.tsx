@@ -296,7 +296,9 @@ type PlacePick =
   | { type: 'hospital'; name: string; lat: number | null; lng: number | null }
   | { type: 'custom' }
 
-const DAYS = [0, 1, 2, 3]
+/** 바로 누르는 날(오늘·내일·모레). 그 밖의 날은 달력에서. 서버는 30일 안만 받음(HelpService.MAX_AHEAD) */
+const QUICK_DAYS = [0, 1, 2]
+const MAX_DAY = 29
 const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17]
 
 function dayLabel(offset: number) {
@@ -486,14 +488,20 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
       )}
 
       {step === 1 && (
-        <div className="help-list">
-          {DAYS.map((d) => (
-            <button key={d} className={`help-opt${day === d ? ' on' : ''}`} onClick={() => pickAndNext(() => setDay(d))}>
-              {dayLabel(d)}
-              <Icon name="next" size={24} />
-            </button>
-          ))}
-        </div>
+        <>
+          <div className="help-hours big">
+            {QUICK_DAYS.map((d) => (
+              <button key={d} className={`help-opt help-day${day === d ? ' on' : ''}`} onClick={() => pickAndNext(() => setDay(d))}>
+                <b>{dayLabel(d).split(' ')[0]}</b>
+                {dayLabel(d).split(' ')[1]}
+              </button>
+            ))}
+          </div>
+          <p className="help-sub" style={{ marginTop: 18 }}>
+            다른 날은 달력에서 고르세요
+          </p>
+          <DayCalendar now={now} day={day} onPick={(d) => pickAndNext(() => setDay(d))} />
+        </>
       )}
 
       {step === 2 && (
@@ -681,6 +689,71 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   )
 }
 
+/** 만날 날 달력 (12/18 QA: 목록에 없는 날도 고르게). 오늘부터 MAX_DAY일 뒤까지만 누를 수 있음. day는 오늘부터 며칠 뒤 */
+function DayCalendar({ now, day, onPick }: { now: number; day: number; onPick: (day: number) => void }) {
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  const lastDay = new Date(today)
+  lastDay.setDate(lastDay.getDate() + MAX_DAY)
+  const picked = new Date(today)
+  picked.setDate(picked.getDate() + day)
+  // 처음엔 고른 날이 있는 달을 보여 줌
+  const [month, setMonth] = useState(() => new Date(picked.getFullYear(), picked.getMonth(), 1))
+  const isFirst = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
+  const isLast = month.getFullYear() === lastDay.getFullYear() && month.getMonth() === lastDay.getMonth()
+  const move = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1))
+
+  const blanks = month.getDay() // 1일 앞 빈칸(일요일 시작)
+  const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
+  const offsetOf = (date: number) =>
+    Math.round((new Date(month.getFullYear(), month.getMonth(), date).getTime() - today.getTime()) / 86_400_000)
+
+  return (
+    <div className="help-cal">
+      <div className="help-cal-top">
+        <button onClick={() => move(-1)} disabled={isFirst} aria-label="지난 달">
+          <Icon name="back" size={26} />
+        </button>
+        <b>
+          {month.getFullYear()}년 {month.getMonth() + 1}월
+        </b>
+        <button onClick={() => move(1)} disabled={isLast} aria-label="다음 달">
+          <Icon name="next" size={26} />
+        </button>
+      </div>
+      <div className="help-cal-grid" role="grid">
+        {'일월화수목금토'.split('').map((w, i) => (
+          <span key={w} className={`help-cal-w${i === 0 ? ' sun' : i === 6 ? ' sat' : ''}`}>
+            {w}
+          </span>
+        ))}
+        {Array.from({ length: blanks }, (_, i) => (
+          <span key={`b${i}`} />
+        ))}
+        {Array.from({ length: count }, (_, i) => {
+          const date = i + 1
+          const off = offsetOf(date)
+          const wd = (blanks + i) % 7
+          const can = off >= 0 && off <= MAX_DAY
+          return (
+            <button
+              key={date}
+              className={`help-cal-d${wd === 0 ? ' sun' : wd === 6 ? ' sat' : ''}${off === day ? ' on' : ''}${off === 0 ? ' today' : ''}`}
+              disabled={!can}
+              aria-pressed={off === day}
+              aria-label={`${month.getMonth() + 1}월 ${date}일 ${'일월화수목금토'[wd]}요일${off === 0 ? ' 오늘' : ''}`}
+              onClick={() => onPick(off)}
+            >
+              {date}
+              {off === 0 && <small>오늘</small>}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** 요청 보낼 때 한 번만 위치를 물음. 거절하거나 늦으면 좌표 없이 보냄 */
 function currentCoords(): Promise<{ lat: number; lng: number } | null> {
   if (!('geolocation' in navigator)) return Promise.resolve(null)
@@ -713,7 +786,7 @@ function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: stri
     }
   }
   return (
-    <div className={`card help-card${r.status === 'CANCELED' ? ' dim' : ''}`}>
+    <div className={`card help-card${r.status === 'CANCELED' ? ' canceled' : ''}`}>
       <div className="help-card-top">
         <b>{r.kindName}</b>
         <StatusPill r={r} />
@@ -873,7 +946,7 @@ function Activities({ token, schoolLevel }: { token: string; schoolLevel: School
       {list.data.map((r) => {
         const started = new Date(r.meetAt).getTime() <= now
         return (
-          <div key={r.id} className={`card help-card${r.status === 'CANCELED' ? ' dim' : ''}`}>
+          <div key={r.id} className={`card help-card${r.status === 'CANCELED' ? ' canceled' : ''}`}>
             <div className="help-card-top">
               <b>{r.kindName}</b>
               <StatusPill r={r} />
