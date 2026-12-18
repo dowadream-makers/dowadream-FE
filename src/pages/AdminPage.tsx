@@ -21,7 +21,7 @@ import { AdminDocsTab, AdminHelpTab } from './AdminHelpTab'
 import { KEYS, useStored } from '../lib/storage'
 
 const PROVIDER_NAMES = { LOCAL: '아이디', KAKAO: '카카오', NAVER: '네이버', GOOGLE: '구글' } as const
-const SOURCE_NAMES = { ADMIN: '직원 입력', SENSOR: '장치' } as const
+const SOURCE_NAMES = { ADMIN: '직원 입력', SENSOR: '장치', HOSPITAL: '병원 안내' } as const
 
 const dateText = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'
@@ -245,7 +245,7 @@ function HospitalRow({ h, token, onError, onSaved }: TabProps & { h: AdminHospit
         {w ? (
           <>
             <b>
-              {w.people}명 · 약 {w.minutes}분
+              {w.people !== null && `${w.people}명 · `}약 {w.minutes}분
             </b>
             <div className="note">
               {SOURCE_NAMES[w.source]} · {timeAgo(w.updatedAt)}

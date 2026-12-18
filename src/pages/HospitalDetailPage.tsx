@@ -61,17 +61,19 @@ export default function HospitalDetailPage() {
           </div>
           {w ? (
             <>
-              <div className={`wait${w.level === 'FULL' ? ' full' : ''}`} style={{ background: 'transparent', padding: 0, marginTop: 14 }}>
-                <People waiting={w} size={34} />
-                <div className="wait-r">
-                  <div className="n" style={{ fontSize: 28 }}>
-                    {w.people}명<small>대기 중</small>
+              {w.people !== null && (
+                <div className={`wait${w.level === 'FULL' ? ' full' : ''}`} style={{ background: 'transparent', padding: 0, marginTop: 14 }}>
+                  <People waiting={w} size={34} />
+                  <div className="wait-r">
+                    <div className="n" style={{ fontSize: 28 }}>
+                      {w.people}명<small>대기 중</small>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
               <div style={{ fontSize: 21, fontWeight: 800, marginTop: 10 }}>약 {w.minutes}분 기다려요</div>
               <div className="note" style={{ marginTop: 4 }}>
-                {timeAgo(w.updatedAt)} 확인
+                {w.source === 'HOSPITAL' ? `병원에서 알려 준 시간이에요 · ${timeAgo(w.updatedAt)}` : `${timeAgo(w.updatedAt)} 확인`}
               </div>
             </>
           ) : (
