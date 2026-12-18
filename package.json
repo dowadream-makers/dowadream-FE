@@ -9,6 +9,7 @@
     "prebuild": "node scripts/copy-ocr.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --test src/lib/*.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
