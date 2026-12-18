@@ -11,6 +11,7 @@ export type ConsultResult = {
   from: string | null // YYYY-MM-DD
   to: string | null
   actualWaitMin: number | null // 접수 → 진료 시작 평균 (접수 칸이 있을 때만, 참고용)
+  noDate: boolean // 시작 시각만 있는데 날짜를 알 수 없어 계산하지 않음
 }
 
 const MAX_MIN = 180
@@ -23,7 +24,7 @@ export function parseTime(v: unknown): number | null {
   if (typeof v === 'number') {
     if (!isFinite(v) || v < 0) return null
     const frac = v - Math.floor(v)
-    return Math.floor(frac * 1440 + 1e-6)
+    return Math.floor(Math.round(frac * 86400) / 60) // 초 단위로 반올림 (정밀도 낮게 저장된 엑셀 시각)
   }
   if (typeof v !== 'string') return null
   const m = v.match(/(\d{1,2}):(\d{2})/)
@@ -35,18 +36,20 @@ export function parseTime(v: unknown): number | null {
   return h < 24 && min < 60 ? h * 60 + min : null
 }
 
-/** YYYY-MM-DD. "2026-11-01", "2026.11.1", "20261101", 엑셀 일련번호, Date */
+/** YYYY-MM-DD. "2026-11-01", "2026.11.1", "20261101", 엑셀 일련번호, Date. 없는 날짜면 null */
 export function parseDate(v: unknown): string | null {
   const pad = (n: number) => String(n).padStart(2, '0')
-  if (v instanceof Date) return isNaN(v.getTime()) ? null : `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())}`
+  const ok = (y: number, m: number, d: number) => (y >= 1900 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : null)
+  if (v instanceof Date) return isNaN(v.getTime()) ? null : ok(v.getFullYear(), v.getMonth() + 1, v.getDate())
   if (typeof v === 'number') {
     if (!isFinite(v) || v < 1) return null
+    if (v >= 10_000_000) return parseDate(String(Math.floor(v))) // 20261101처럼 숫자로 적은 날짜
     const d = new Date(EXCEL_EPOCH + Math.floor(v) * 86400000)
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+    return ok(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate())
   }
   if (typeof v !== 'string') return null
   const m = v.match(/(\d{4})[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})/) ?? v.match(/^(\d{4})(\d{2})(\d{2})/)
-  return m ? `${m[1]}-${pad(Number(m[2]))}-${pad(Number(m[3]))}` : null
+  return m ? ok(Number(m[1]), Number(m[2]), Number(m[3])) : null
 }
 
 /** 칸 이름으로 미리 고르기. 사람이 화면에서 바꿀 수 있다 */
@@ -89,7 +92,8 @@ export function computeFromRows(rows: unknown[][], map: ColumnMap, doctors: numb
   for (const row of rows) {
     if (!row || isBlank(row)) continue
     const start = parseTime(at(row, map.start))
-    const date = parseDate(at(row, map.date)) ?? ''
+    // 날짜 칸이 없거나 못 읽으면 "2026-11-01 09:30"처럼 시작 칸에 붙은 날짜를 씀
+    const date = parseDate(at(row, map.date)) ?? parseDate(at(row, map.start)) ?? ''
     if (start === null) {
       skipped++
       continue
@@ -113,9 +117,18 @@ export function computeFromRows(rows: unknown[][], map: ColumnMap, doctors: numb
     }
   }
 
+  let noDate = false
   if (map.end === undefined) {
+    // 날짜를 모르는 줄은 어느 날인지 몰라 하루 간격 계산에 못 씀
+    const undated = byDay.get('')?.length ?? 0
+    skipped += undated
+    byDay.delete('')
+    noDate = undated > 0 && byDay.size === 0
     for (const [date, starts] of byDay) {
-      if (starts.length < 2) continue
+      if (starts.length < 2) {
+        skipped += starts.length
+        continue
+      }
       starts.sort((a, b) => a - b)
       total += (starts[starts.length - 1] - starts[0]) * docs
       gaps += starts.length - 1
@@ -133,6 +146,7 @@ export function computeFromRows(rows: unknown[][], map: ColumnMap, doctors: numb
     from: dates[0] ?? null,
     to: dates[dates.length - 1] ?? null,
     actualWaitMin: waits.length ? round1(waits.reduce((a, b) => a + b, 0) / waits.length) : null,
+    noDate,
   }
 }
 

@@ -202,7 +202,8 @@ function HospitalBody({ token, id, onError }: { token: string; id: number; onErr
     refetchInterval: 30_000, // 장치 값은 3분, 직원 입력은 30분 뒤 사라지므로 자주 새로
   })
   if (query.isPending) return <div className="state">불러오는 중…</div>
-  if (query.isError) return <div className="state">{errorMessage(query.error)}</div>
+  // 새로 고침이 잠깐 실패해도 있던 화면(방금 만든 장치 키 포함)은 그대로 둔다
+  if (!query.data) return <div className="state">{errorMessage(query.error)}</div>
   const data = query.data
   const props = { token, data, onError, reload: () => query.refetch() }
   return (
@@ -620,12 +621,13 @@ function KeyPanel({ id, deviceKey, title, onDone }: { id: string; deviceKey: str
       </p>
       <ol className="hosp-steps">
         <li>
-          장치 전원을 켜고, 휴대폰이나 컴퓨터 Wi-Fi에서 <b>Dowadream-Setup</b>에 연결해요.
+          장치를 병원 Wi-Fi에 먼저 연결해요. 처음이면 휴대폰 Wi-Fi에서 <b>Dowadream-Setup</b>에 접속해 병원 Wi-Fi를 고르면 돼요.
         </li>
         <li>
-          인터넷 주소창에 <b>192.168.4.1</b>을 열어요.
+          장치와 같은 Wi-Fi에 연결된 컴퓨터나 휴대폰으로 <b>http://dowadream.local/settings</b>를 열어요. 안 열리면 연결할 때 화면에 나온
+          장치 주소 뒤에 <b>/settings</b>를 붙여 열어요.
         </li>
-        <li>아래 세 값을 같은 이름 칸에 붙여 넣고 저장해요.</li>
+        <li>설정 화면의 서버 주소·장치 ID·장치 키 칸에 아래 값을 붙여 넣고 저장해요.</li>
       </ol>
       <CopyRow label="서버 주소" value={url} />
       <CopyRow label="장치 ID" value={id} />
@@ -991,7 +993,11 @@ function FileConsult({
 
           {result &&
             (result.avgConsultMin === null ? (
-              <div className="form-err">고른 칸으로는 계산할 수 있는 줄이 없어요. 칸을 다시 골라 주세요.</div>
+              <div className="form-err">
+                {result.noDate
+                  ? '진료 시작 시각만으로 계산하려면 날짜가 필요해요. 날짜 칸을 골라 주시거나 "하루 기록으로 계산"을 써 주세요.'
+                  : '고른 칸으로는 계산할 수 있는 줄이 없어요. 칸을 다시 골라 주세요.'}
+              </div>
             ) : (
               <Result
                 min={result.avgConsultMin}
@@ -1012,7 +1018,7 @@ function FileConsult({
               >
                 환자 {result.count.toLocaleString()}명
                 {result.from && ` · ${result.from}${result.to !== result.from ? ` ~ ${result.to}` : ''}`}
-                {result.skipped > 0 && ` · 못 읽었거나 0분·3시간 넘는 ${result.skipped}줄은 뺐어요`}
+                {result.skipped > 0 && ` · 계산에 못 쓴 ${result.skipped}줄(못 읽은 시각, 0분·3시간 넘는 진료, 환자 한 명뿐인 날)은 뺐어요`}
                 {result.actualWaitMin !== null && (
                   <>
                     <br />

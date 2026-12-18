@@ -1,7 +1,7 @@
 // 병원 기록으로 한 분 진료 시간 계산 (npm test = node --test)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { computeFromRows, fromDaily, guessColumns, parseTime } from './consultCalc.ts'
+import { computeFromRows, fromDaily, guessColumns, parseDate, parseTime } from './consultCalc.ts'
 
 test('시각 읽기: 문자열·엑셀 일련번호·날짜+시각·오후', () => {
   assert.equal(parseTime('09:30'), 570)
@@ -71,4 +71,41 @@ test('0분 이하·3시간 넘는 줄·못 읽은 줄은 빼고 센다', () => {
 test('하루 기록: 80명, 8시간, 의사 1명 → 6분', () => {
   assert.equal(fromDaily(80, 480, 1), 6)
   assert.equal(fromDaily(80, 480, 2), 12)
+})
+
+test('날짜 칸이 없으면 진료 시작 칸의 날짜로 하루를 나눈다', () => {
+  const rows = [['2026-11-01 09:00'], ['2026-11-01 12:00'], ['2026-11-02 09:00'], ['2026-11-02 12:00']]
+  const r = computeFromRows(rows, { start: 0 }, 1)
+  assert.equal(r.avgConsultMin, 180)
+  assert.equal(r.from, '2026-11-01')
+})
+
+test('시작만 있고 날짜를 전혀 모르면 계산하지 않는다', () => {
+  const r = computeFromRows([['09:00'], ['12:00'], ['09:30']], { start: 0 }, 1)
+  assert.equal(r.avgConsultMin, null)
+  assert.equal(r.noDate, true)
+})
+
+test('환자가 한 명뿐인 날은 뺀 줄로 센다', () => {
+  const r = computeFromRows(
+    [
+      ['2026-11-01', '09:00'],
+      ['2026-11-02', '09:00'],
+      ['2026-11-02', '09:10'],
+    ],
+    { date: 0, start: 1 },
+    1,
+  )
+  assert.equal(r.avgConsultMin, 10)
+  assert.equal(r.skipped, 1)
+})
+
+test('날짜 읽기: 잘못된 날짜는 null, 숫자 20261101은 yyyymmdd', () => {
+  assert.equal(parseDate('2026-13-45'), null)
+  assert.equal(parseDate(20261101), '2026-11-01')
+  assert.equal(parseDate(46327), '2026-11-01')
+})
+
+test('정밀도가 낮은 엑셀 시각도 반올림해 읽는다', () => {
+  assert.equal(parseTime(0.39583333), 570)
 })
