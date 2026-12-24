@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { updateNickname } from '../api/auth'
+import { updateNickname, withdraw } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
@@ -8,7 +8,7 @@ import { ConfirmModal, SoonPill, SoonSheet } from '../components/Overlay'
 import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
-import { useLogin, useRegion } from '../lib/storage'
+import { KEYS, useLogin, useRegion, useStored } from '../lib/storage'
 
 const PROVIDER_NAMES = { local: '아이디', kakao: '카카오', naver: '네이버', google: '구글' } as const
 
@@ -37,10 +37,28 @@ export default function MyPage() {
   const navigate = useNavigate()
   const [region] = useRegion()
   const [regionOpen, setRegionOpen] = useState(false)
-  const [open, setOpen] = useState<'settings' | 'visited' | 'logout' | null>(null)
+  const [open, setOpen] = useState<'visited' | 'logout' | 'withdraw' | null>(null)
+  const [, setFavorites] = useStored(KEYS.favorites)
+  const [leaving, setLeaving] = useState(false)
+  const [leaveError, setLeaveError] = useState<string | null>(null)
+
+  const leave = async () => {
+    if (!info) return
+    setOpen(null)
+    setLeaving(true)
+    setLeaveError(null)
+    try {
+      await withdraw(info.token)
+      setFavorites(null)
+      logout()
+    } catch (e) {
+      setLeaveError(errorMessage(e))
+    } finally {
+      setLeaving(false)
+    }
+  }
 
   const rows = [
-    { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처', soon: true, onClick: () => setOpen('settings') },
     { icon: 'pin', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '검색 지역', d: region, onClick: () => setRegionOpen(true) },
     { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위', onClick: () => navigate('/about') },
     { icon: 'shield', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '약관·개인정보 안내', d: '이용약관 · 개인정보 · 위치 정보', onClick: () => navigate('/terms') },
@@ -129,7 +147,7 @@ export default function MyPage() {
               </span>
               <div>
                 <div className="t">
-                  {r.t} {r.soon && <SoonPill />}
+                  {r.t}
                 </div>
                 <div className="d">{r.d}</div>
               </div>
@@ -142,16 +160,19 @@ export default function MyPage() {
             로그아웃
           </button>
         )}
+        {loggedIn && (
+          <button className="btn btn-ghost" style={{ fontSize: 16, color: 'var(--ink-2)' }} disabled={leaving} onClick={() => setOpen('withdraw')}>
+            {leaving ? '탈퇴하는 중…' : '회원 탈퇴'}
+          </button>
+        )}
+        {leaveError && (
+          <div className="form-err" role="alert">
+            {leaveError}
+          </div>
+        )}
       </div>
       <TabBar />
       {regionOpen && <RegionSheet onClose={() => setRegionOpen(false)} />}
-      {open === 'settings' && (
-        <SoonSheet title="편의 설정" onClose={() => setOpen(null)}>
-          아직 바꿀 수 있는 설정이 없어요.
-          <br />
-          글자는 위의 "글자 크게"로 키울 수 있어요.
-        </SoonSheet>
-      )}
       {open === 'visited' && (
         <SoonSheet title="다녀온 병원" onClose={() => setOpen(null)}>
           아직 다녀온 병원을 모아 보여 드릴 수 없어요.
@@ -170,6 +191,11 @@ export default function MyPage() {
           onClose={() => setOpen(null)}
         >
           관심 병원 목록은 이 휴대폰에 그대로 남아요.
+        </ConfirmModal>
+      )}
+      {open === 'withdraw' && (
+        <ConfirmModal title="정말 탈퇴할까요?" confirmLabel="탈퇴하기" onConfirm={leave} onClose={() => setOpen(null)}>
+          이름·아이디·이메일과 관심 병원이 지워지고, 보낸 도움 요청은 취소돼요. 다시 되돌릴 수 없어요.
         </ConfirmModal>
       )}
     </Screen>

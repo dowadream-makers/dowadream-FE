@@ -36,7 +36,7 @@ export default function FindIdPage() {
       await sendFindIdCode(email.trim())
       setSent(true)
       setCode('')
-      setNotice(`${email.trim()}로 인증번호를 보냈어요. 메일함을 열어 6자리 숫자를 확인해 주세요.`)
+      setNotice('가입한 이메일이 맞으면 인증번호가 와요. 메일함을 열어 6자리 숫자를 확인해 주세요. 안 오면 이메일을 다시 확인하고 1분 뒤에 다시 받아 주세요.')
     })
   }
 

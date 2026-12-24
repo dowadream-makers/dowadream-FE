@@ -20,7 +20,8 @@ export interface Hospital {
   address: string | null
   lat: number | null
   lng: number | null
-  specialistTotal: number | null
+  specialistTotal: number | null // 병원 전체
+  deptSpecialistCount?: number | null // deptName 진료과만. 예전 서버엔 없음
   distanceM: number | null
   waiting: Waiting | null // null = 정보 없음
   demo: boolean

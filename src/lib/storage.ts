@@ -73,9 +73,11 @@ export function useLogin() {
   }
 }
 
-export const DEFAULT_REGION = '서울 노원구'
+export const REGIONS = ['서울 노원구', '서울 도봉구', '서울 강북구', '서울 중랑구', '서울 성북구']
+export const DEFAULT_REGION = REGIONS[0]
 
 export function useRegion() {
   const [raw, set] = useStored(KEYS.region)
-  return [raw ?? DEFAULT_REGION, set] as const
+  // 예전에 직접 넣은 엉뚱한 글자는 기본 지역으로
+  return [raw && REGIONS.includes(raw) ? raw : DEFAULT_REGION, set] as const
 }

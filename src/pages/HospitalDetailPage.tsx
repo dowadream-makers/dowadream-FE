@@ -16,8 +16,9 @@ export default function HospitalDetailPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const symptom = params.get('symptom')
+  const dept = params.get('dept') ?? undefined // 목록에서 찾던 진료과
   const coords = useLocation()
-  const { data: h, isPending, error, refetch } = useHospital(id!, coords)
+  const { data: h, isPending, error, refetch } = useHospital(id!, coords, undefined, true, dept)
   const [sheet, setSheet] = useState<'call' | 'route' | null>(null)
 
   if (isPending || error) {
@@ -59,7 +60,7 @@ export default function HospitalDetailPage() {
           {h.name}
           {h.demo && <span className="pill pill-blush" style={{ marginLeft: 8, verticalAlign: 'middle' }}>시연</span>}
         </h2>
-        <HospitalSub h={h} style={{ fontSize: 18, margin: '4px 0 16px' }} />
+        <HospitalSub h={h} byDept={!!dept} style={{ fontSize: 18, margin: '4px 0 16px' }} />
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ fontSize: 19, fontWeight: 900 }}>진료실 앞 상황</div>

@@ -45,6 +45,11 @@ export default function DocumentPage() {
         navigate('/login', { state: { from: '/document' } })
         return true
       }
+      // 사진에 글자가 없으면 휴대폰으로 다시 읽어도 같으므로 바로 알려 줌
+      if (e instanceof ApiError && e.status === 422) {
+        setStep({ kind: 'error', message: '사진에서 글자를 찾지 못했어요. 문서가 화면에 가득 차게, 밝은 곳에서 다시 찍어 주세요.' })
+        return true
+      }
       console.warn('AI 사진 읽기 실패, 휴대폰에서 읽기로', e)
       return false
     }
@@ -162,7 +167,7 @@ function StartView({ aiOn, onCamera, onPick }: { aiOn: boolean; onCamera: () => 
           쉽게 풀어 드려요
         </h2>
         <p className="note" style={{ marginTop: 8 }}>
-          병원 안내문, 처방전, 고지서를
+          약 봉투, 병원·관공서 안내문, 고지서를
           <br />
           화면에 가득 차게 찍어 주세요.
         </p>
@@ -278,6 +283,13 @@ function ResultView({
     }
   })
 
+  // 서버가 문서 종류에 맞춰 골라 준 '꼭 먼저 알 것'은 크게, 나머지는 아래에 (12/18 자문: 중요한 것부터)
+  const points = ai.state === 'done' ? ai.data.points : []
+  const firstCount = (ai.state === 'done' && ai.data.firstCount) || 0
+  const first = points.slice(0, firstCount)
+  const rest = points.slice(firstCount)
+  const kindName = (ai.state === 'done' && ai.data.kindName) || doc.kind?.name
+
   const speakText =
     ai.state === 'done' ? [ai.data.summary, ...ai.data.points].join('\n') : [doc.kind ? `${doc.kind.name} 같아요.` : '', doc.plain].join('\n')
 
@@ -300,7 +312,7 @@ function ResultView({
         <div className="card">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
             <span className="sec-h" style={{ margin: 0 }}>핵심 요약</span>
-            {doc.kind && <span className="pill pill-blush">{doc.kind.name}</span>}
+            {kindName && <span className="pill pill-blush">{kindName}</span>}
             {ai.state === 'done' && (
               <span className="pill" style={{ background: 'var(--amber-soft)', color: 'var(--amber-ink)' }}>
                 AI 요약 · 참고용
@@ -311,11 +323,26 @@ function ResultView({
           {ai.state === 'done' && (
             <>
               <p style={{ fontSize: 20, fontWeight: 900, marginTop: 10, lineHeight: 1.45 }}>{ai.data.summary}</p>
-              <ul className="doc-list">
-                {ai.data.points.map((p, i) => (
-                  <li key={i}>{p}</li>
-                ))}
-              </ul>
+              {first.length > 0 && (
+                <>
+                  <h3 className="doc-first-h">먼저 보세요</h3>
+                  <ul className="doc-first">
+                    {first.map((p, i) => (
+                      <li key={i}>{p}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {rest.length > 0 && (
+                <>
+                  {first.length > 0 && <h3 className="doc-rest-h">더 알아 두세요</h3>}
+                  <ul className="doc-list">
+                    {rest.map((p, i) => (
+                      <li key={i}>{p}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {ai.data.unverifiedNumbers.length > 0 && (
                 <p className="form-err">원문에서 찾지 못한 숫자가 있어요({ai.data.unverifiedNumbers.join(', ')}). 원래 문서와 꼭 비교해 보세요.</p>
               )}

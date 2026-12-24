@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { errorMessage } from '../api/client'
 import { fetchProviders, HANGUL, HANGUL_ID_MSG, loginStartUrl, loginWithId } from '../api/auth'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import { rememberLoginReturn, useFinishLogin } from '../lib/finishLogin'
-import type { LoginProvider } from '../lib/storage'
+import { useLogin, type LoginProvider } from '../lib/storage'
 
 const BUTTONS: { provider: LoginProvider; label: string; className: string; logo: ReactNode }[] = [
   {
@@ -58,6 +58,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // 이미 로그인한 채로 들어왔을 때만 (여기서 막 로그인한 경우는 finishLogin이 옮김)
+  const { loggedIn } = useLogin()
+  const [already] = useState(loggedIn)
 
   // 회원가입·찾기 화면을 다녀와도 로그인 뒤 원래 화면으로 돌아가게 (찾기에서 돌아온 경우엔 그대로 둠)
   useEffect(() => {
@@ -80,6 +83,8 @@ export default function LoginPage() {
       setBusy(false)
     }
   }
+
+  if (already) return <Navigate to={state?.from ?? '/my'} replace />
 
   return (
     <Screen>
