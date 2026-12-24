@@ -32,6 +32,15 @@ export function useHospitals(filter: HospitalFilter, coords: Coords, enabled = t
   })
 }
 
+/** 공공데이터를 마지막으로 받은 시각 (서비스 안내) */
+export function useHospitalDataDates() {
+  return useQuery({
+    queryKey: ['hospital-updated-at'],
+    queryFn: () => getJson<{ basis: string | null; hours: string | null }>('/api/hospitals/updated-at'),
+    retry: false,
+  })
+}
+
 export function useHospital(id: string, coords: Coords, refetchMs = REFRESH_MS, enabled = true, dept?: string) {
   return useQuery({
     queryKey: ['hospital', id, dept, coords.lat, coords.lng],

@@ -39,6 +39,7 @@ export default function MyPage() {
   const [regionOpen, setRegionOpen] = useState(false)
   const [open, setOpen] = useState<'visited' | 'logout' | 'withdraw' | null>(null)
   const [, setFavorites] = useStored(KEYS.favorites)
+  const [, setRecentSymptoms] = useStored(KEYS.recentSymptoms)
   const [leaving, setLeaving] = useState(false)
   const [leaveError, setLeaveError] = useState<string | null>(null)
 
@@ -50,6 +51,7 @@ export default function MyPage() {
     try {
       await withdraw(info.token)
       setFavorites(null)
+      setRecentSymptoms(null)
       logout()
     } catch (e) {
       setLeaveError(errorMessage(e))

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
-import { explainDocument, explainDocumentImageStream, useDocumentAi, type DocumentExplain, type DrugCheck } from '../api/documents'
+import { explainDocument, explainDocumentImageStream, useDocumentAi, type DocumentExplain, type DrugCheck, type DrugInteractions } from '../api/documents'
 import Icon from '../components/Icon'
 import { Sheet } from '../components/Overlay'
 import { AppBar, FontButton, Screen } from '../components/Screen'
@@ -291,7 +291,7 @@ function ResultView({
   const kindName = (ai.state === 'done' && ai.data.kindName) || doc.kind?.name
 
   const speakText =
-    ai.state === 'done' ? [ai.data.summary, ...ai.data.points].join('\n') : [doc.kind ? `${doc.kind.name} 같아요.` : '', doc.plain].join('\n')
+    ai.state === 'done' ? [ai.data.summary, ...warningSpeech(ai.data.interactions), ...ai.data.points].join('\n') : [doc.kind ? `${doc.kind.name} 같아요.` : '', doc.plain].join('\n')
 
   return (
     <>
@@ -323,6 +323,7 @@ function ResultView({
           {ai.state === 'done' && (
             <>
               <p style={{ fontSize: 20, fontWeight: 900, marginTop: 10, lineHeight: 1.45 }}>{ai.data.summary}</p>
+              <DrugWarnings found={ai.data.interactions} />
               {first.length > 0 && (
                 <>
                   <h3 className="doc-first-h">먼저 보세요</h3>
@@ -347,6 +348,7 @@ function ResultView({
                 <p className="form-err">원문에서 찾지 못한 숫자가 있어요({ai.data.unverifiedNumbers.join(', ')}). 원래 문서와 꼭 비교해 보세요.</p>
               )}
               <DrugChecks drugs={ai.data.drugs ?? []} unverified={ai.data.unverifiedDrugs ?? []} />
+              <DrugTogetherNote found={ai.data.interactions} />
               <p className="note" style={{ marginTop: 8 }}>AI가 틀릴 수 있어요. 날짜·돈·약은 원래 문서로 다시 확인하세요.</p>
             </>
           )}
@@ -536,6 +538,61 @@ const DRUG_TEXT: Record<DrugCheck['status'], { badge: string; cls: string; say: 
   },
   NOT_FOUND: { badge: '확인 필요', cls: 'b-mid', say: () => '식약처 의약품 목록에서 찾지 못했어요. 약 봉투나 약국에 확인하세요.' },
   CANCELLED: { badge: '주의', cls: 'b-full', say: () => '허가가 취소된 약 이름이에요. 약국에 꼭 확인하세요.' },
+}
+
+const WARN_TEXT = { TABOO: '함께 먹으면 안 되는 약으로 등록돼 있어요.', DUPLICATE: '비슷한 효과의 약이 겹쳐요.' }
+
+/** 소리로 들을 때도 약 주의를 요약 다음에 먼저 읽음 */
+const warningSpeech = (found?: DrugInteractions | null) =>
+  found?.warnings.length
+    ? ['약을 드시기 전에 약사에게 물어보세요.', ...found.warnings.map((w) => `${w.drugs.join(', ')}. ${WARN_TEXT[w.kind]}`)]
+    : []
+
+/** 문서에 적힌 약끼리 함께 먹으면 안 되거나 겹치는 짝 (식약처 자료, 서버 규칙이 판정). 있으면 요약 바로 아래에 */
+function DrugWarnings({ found }: { found?: DrugInteractions | null }) {
+  if (!found || found.warnings.length === 0) return null
+  return (
+    <div className="drug-warn" role="note">
+      <h3>약을 드시기 전에 약사에게 물어보세요</h3>
+      <ul>
+        {found.warnings.map((w) => (
+          <li key={w.drugs.join()}>
+            <b>{w.drugs.join(' + ')}</b>
+            {WARN_TEXT[w.kind]}
+            {w.reason && (
+              <small>
+                {w.kind === 'TABOO' ? '이유' : '종류'}: {w.reason}
+              </small>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p>마음대로 끊지 마시고, 약국이나 병원에 이 문서를 보여 주세요.</p>
+    </div>
+  )
+}
+
+/** 짝을 못 찾았거나 확인하지 못했을 때. 안전하다고 말하지 않음 */
+function DrugTogetherNote({ found }: { found?: DrugInteractions | null }) {
+  if (!found) return null
+  return (
+    <div style={{ marginTop: 14 }}>
+      <p className="sec-h" style={{ margin: 0 }}>약끼리 확인</p>
+      <p style={{ fontSize: 17, lineHeight: 1.5, marginTop: 6 }}>
+        {!found.checked
+          ? '함께 먹으면 안 되는 약이 있는지 확인하지 못했어요. 약사에게 물어보세요.'
+          : found.warnings.length > 0
+            ? '조심할 약이 있어요. 위의 빨간 칸을 봐 주세요.'
+            : '이 문서에 적힌 약끼리는 등록된 주의 정보를 찾지 못했어요. 안전하다는 뜻은 아니니 약사에게 물어보세요.'}
+      </p>
+      {found.unchecked.length > 0 && (
+        <p style={{ fontSize: 17, lineHeight: 1.5, marginTop: 6 }}>
+          <b>{found.unchecked.join(', ')}</b>: 확인하지 못했어요.
+        </p>
+      )}
+      <p className="note" style={{ marginTop: 6 }}>드시는 다른 약과는 맞춰 보지 않았어요. 출처: 식품의약품안전처</p>
+    </div>
+  )
 }
 
 /** 약 이름 확인: 서버가 식약처 허가 목록과 맞춰 본 결과 (AI가 아니라 서버 규칙이 판정) */

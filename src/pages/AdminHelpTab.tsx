@@ -7,11 +7,15 @@ import {
   adminAssignHelp,
   adminCancelHelp,
   adminConfirmHelp,
+  adminHandleReport,
+  adminSetHelper,
+  fetchAdminHelpReports,
   fetchAdminHelpRequests,
   fetchAdminHelpStudents,
   meetText,
   SCHOOL_LEVELS,
   STATUS_NAMES,
+  type HelpReport,
   type HelpRequest,
   type HelpStatus,
   type HelpStudent,
@@ -37,11 +41,15 @@ export function AdminHelpTab({ token, onError }: Props) {
     refetchInterval: 60_000,
   })
   const students = useQuery({ queryKey: ['admin', 'help-students', token], queryFn: () => fetchAdminHelpStudents(token) })
+  const reports = useQuery({ queryKey: ['admin', 'help-reports', token], queryFn: () => fetchAdminHelpReports(token), refetchInterval: 60_000 })
   const all = requests.data ?? []
+  const pending = (students.data ?? []).filter((s) => s.helperStatus === 'PENDING').length
+  const openReports = (reports.data ?? []).filter((p) => !p.handledAt).length
   const rows = filter === 'ALL' ? all : all.filter((r) => r.status === filter)
   const refresh = () => {
     requests.refetch()
     students.refetch()
+    reports.refetch()
   }
 
   return (
@@ -50,11 +58,13 @@ export function AdminHelpTab({ token, onError }: Props) {
         <Stat label="학생 찾는 중" value={`${all.filter((r) => r.status === 'OPEN').length}건`} />
         <Stat label="연결됨" value={`${all.filter((r) => r.status === 'MATCHED').length}건`} />
         <Stat label="확인 기다림" value={`${all.filter((r) => r.status === 'DONE').length}건`} />
+        <Stat label="승인 기다림" value={`${pending}명`} />
+        <Stat label="새 신고" value={`${openReports}건`} />
         <Stat label="학생 봉사자" value={`${students.data?.length ?? 0}명`} />
         <Stat label="확인된 봉사 시간" value={`${(students.data ?? []).reduce((s, x) => s + Number(x.totalHours), 0)}시간`} />
       </div>
       <p className="note" style={{ margin: '0 0 12px' }}>
-        어르신이 시간·장소를 정해 요청하면 가까운 학생이 수락해요. 아무도 수락하지 않으면 학생을 직접 연결하세요. 학생이 도움을 마치면
+        어르신이 시간·장소를 정해 요청하면 승인된 학생이 수락해요. 학생은 신분을 확인한 뒤에 승인해 주세요. 아무도 수락하지 않으면 학생을 직접 연결하세요. 학생이 도움을 마치면
         활동을 확인하고 시간을 넣어 주세요. 확인된 활동은 학생이 확인서로 출력해요.
       </p>
       <div className="admin-tools">
@@ -84,13 +94,37 @@ export function AdminHelpTab({ token, onError }: Props) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <HelpRow key={r.id} r={r} students={students.data ?? []} token={token} onError={onError} onSaved={refresh} />
+                <HelpRow key={r.id} r={r} students={(students.data ?? []).filter((s) => s.helperStatus === 'APPROVED')} token={token} onError={onError} onSaved={refresh} />
               ))}
             </tbody>
           </table>
           {rows.length === 0 && <div className="state">요청이 없어요.</div>}
         </div>
       )}
+      <h3 className="sec-h">신고</h3>
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>신고한 때</th>
+              <th>이유</th>
+              <th>신고한 사람</th>
+              <th>도움</th>
+              <th>처리</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(reports.data ?? []).map((p) => (
+              <ReportRow key={p.id} p={p} token={token} onError={onError} onSaved={refresh} />
+            ))}
+          </tbody>
+        </table>
+        {reports.isError ? (
+          <ErrorState message={errorMessage(reports.error)} onRetry={() => void reports.refetch()} />
+        ) : (
+          reports.data?.length === 0 && <div className="state">신고가 없어요.</div>
+        )}
+      </div>
       <h3 className="sec-h">학생 봉사자</h3>
       <div className="admin-table-wrap">
         <table className="admin-table">
@@ -101,6 +135,7 @@ export function AdminHelpTab({ token, onError }: Props) {
               <th>진행 중</th>
               <th>확인된 활동</th>
               <th>확인된 시간</th>
+              <th>승인</th>
             </tr>
           </thead>
           <tbody>
@@ -115,6 +150,9 @@ export function AdminHelpTab({ token, onError }: Props) {
                 <td>{s.active}건</td>
                 <td>{s.confirmed}건</td>
                 <td>{s.totalHours}시간</td>
+                <td>
+                  <HelperActions s={s} token={token} onError={onError} onSaved={refresh} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -125,12 +163,10 @@ export function AdminHelpTab({ token, onError }: Props) {
   )
 }
 
-function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequest; students: HelpStudent[]; onSaved: () => void }) {
-  const [helperId, setHelperId] = useState('')
-  const [hours, setHours] = useState('2')
+/** 버튼 하나를 누르는 동안의 상태와 오류 */
+function useAction(onError: (e: unknown) => void, onSaved: () => void) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true)
     setError(null)
@@ -144,6 +180,75 @@ function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequ
       setBusy(false)
     }
   }
+  return { busy, error, run }
+}
+
+const HELPER_STATUS_NAMES = { PENDING: '승인 기다림', APPROVED: '승인됨', BLOCKED: '막음' }
+
+function HelperActions({ s, token, onError, onSaved }: Props & { s: HelpStudent; onSaved: () => void }) {
+  const { busy, error, run } = useAction(onError, onSaved)
+  return (
+    <>
+      <b>{HELPER_STATUS_NAMES[s.helperStatus]}</b>
+      <div className="admin-inline" style={{ marginTop: 6 }}>
+        {s.helperStatus !== 'APPROVED' && (
+          <button
+            className="admin-btn"
+            disabled={busy}
+            onClick={() => window.confirm(`${s.nickname} 학생의 신분을 확인했나요? 승인하면 어르신 요청을 보고 수락할 수 있어요.`) && run(() => adminSetHelper(token, s.id, 'approve'))}
+          >
+            승인
+          </button>
+        )}
+        {s.helperStatus !== 'BLOCKED' && (
+          <button
+            className="admin-link admin-danger"
+            disabled={busy}
+            onClick={() => window.confirm(`${s.nickname} 학생을 막을까요? 약속한 도움은 다른 학생을 기다리게 돼요.`) && run(() => adminSetHelper(token, s.id, 'block'))}
+          >
+            막기
+          </button>
+        )}
+      </div>
+      {error && <div className="form-err">{error}</div>}
+    </>
+  )
+}
+
+function ReportRow({ p, token, onError, onSaved }: Props & { p: HelpReport; onSaved: () => void }) {
+  const { busy, error, run } = useAction(onError, onSaved)
+  const r = p.request
+  return (
+    <tr className={p.handledAt ? 'admin-dim' : undefined}>
+      <td>{meetText(p.createdAt)}</td>
+      <td>
+        <b>{p.reasonName}</b>
+      </td>
+      <td>{p.reporterRole === 'ELDER' ? `어르신 (${r.requesterName ?? '-'})` : '학생'}</td>
+      <td>
+        {r.kindName} · {meetText(r.meetAt)}
+        <div className="note">
+          어르신 {r.requesterName ?? '-'} · 학생 {r.helper?.nickname ?? '-'}
+        </div>
+      </td>
+      <td>
+        {p.handledAt ? (
+          '확인함'
+        ) : (
+          <button className="admin-btn" disabled={busy} onClick={() => run(() => adminHandleReport(token, p.id))}>
+            확인함으로 바꾸기
+          </button>
+        )}
+        {error && <div className="form-err">{error}</div>}
+      </td>
+    </tr>
+  )
+}
+
+function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequest; students: HelpStudent[]; onSaved: () => void }) {
+  const [helperId, setHelperId] = useState('')
+  const [hours, setHours] = useState('2')
+  const { busy, error, run } = useAction(onError, onSaved)
   const open = r.status === 'OPEN' || r.status === 'MATCHED'
 
   return (

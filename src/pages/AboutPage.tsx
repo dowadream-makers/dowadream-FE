@@ -1,6 +1,10 @@
+import { useHospitalDataDates } from '../api/hospitals'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 
 /** 서비스 안내: 약관·개인정보 안내(/terms)와 같은 모양(전체 화면 + 카드)으로 보여 줌 */
+const dateText = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
+
+const HOSPITAL_INFO = '2. 병원 정보'
 const SECTIONS = [
   {
     h: '1. 도와드림이 하는 일',
@@ -10,8 +14,11 @@ const SECTIONS = [
     ],
   },
   {
-    h: '2. 병원 정보',
-    body: ['병원 정보는 건강보험심사평가원·국립중앙의료원 자료예요. 시연용 가상 병원은 병원 정보 화면에 따로 적혀 있어요.'],
+    h: HOSPITAL_INFO,
+    body: [
+      '병원 정보는 건강보험심사평가원·국립중앙의료원 자료예요. 새 자료가 있는지 매일 확인해요.',
+      '시연용 가상 병원은 병원 정보 화면에 따로 적혀 있어요.',
+    ],
   },
   {
     h: '3. 대기 인원',
@@ -27,6 +34,7 @@ const SECTIONS = [
 ]
 
 export default function AboutPage() {
+  const { data: dates } = useHospitalDataDates()
   return (
     <Screen>
       <AppBar title="서비스 안내" back right={<FontButton />} />
@@ -39,6 +47,19 @@ export default function AboutPage() {
               {s.body.map((b) => (
                 <p key={b}>{b}</p>
               ))}
+              {s.h === HOSPITAL_INFO && dates?.basis && (
+                <p>
+                  <b>마지막으로 받은 날</b>
+                  <br />
+                  병원 이름·주소·의사 수: {dateText(dates.basis)}
+                  {dates.hours && (
+                    <>
+                      <br />
+                      진료 시간: {dateText(dates.hours)}
+                    </>
+                  )}
+                </p>
+              )}
             </div>
           ))}
         </section>

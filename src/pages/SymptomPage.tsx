@@ -6,6 +6,7 @@ import type { Symptom } from '../api/types'
 import Icon from '../components/Icon'
 import { Modal, SoonSheet } from '../components/Overlay'
 import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
+import { useRecentSymptoms } from '../lib/storage'
 import { SYMPTOM_GUIDES } from '../lib/symptomGuide'
 import { searchDept, searchSymptoms } from '../lib/symptomSearch'
 
@@ -17,6 +18,7 @@ export default function SymptomPage() {
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [confirming, setConfirming] = useState(false)
+  const recentStore = useRecentSymptoms()
   const navigate = useNavigate()
   // 부위·찾기 화면은 주소에 남겨서 휴대폰 뒤로 가기로 첫 화면에 돌아오게 함
   const [params, setParams] = useSearchParams()
@@ -54,6 +56,7 @@ export default function SymptomPage() {
 
   const goHospitals = () => {
     if (!picked) return
+    recentStore.add(picked.name)
     const qs = new URLSearchParams()
     if (picked.deptCode) qs.set('dept', picked.deptCode)
     qs.set('symptom', picked.name)
@@ -62,6 +65,7 @@ export default function SymptomPage() {
 
   // 서버가 이미 많이 찾는 순으로 줌
   const featured = data?.filter(isFeatured) ?? []
+  const recent = recentStore.names.flatMap((n) => data?.find((s) => s.name === n) ?? [])
   const inArea = area ? (data?.filter((s) => s.category === area.name) ?? []) : []
   const areaDept = inArea.find((s) => s.deptName)?.deptName
   const q = search.trim()
@@ -120,9 +124,23 @@ export default function SymptomPage() {
             <h2 style={{ fontSize: 29, fontWeight: 900, letterSpacing: -0.6 }}>
               <span className="h-under">어디가 불편하세요?</span>
             </h2>
-            <div className="cat">어르신이 많이 찾는 증상</div>
-            <div className="chips">{featured.map(chip)}</div>
-            {guideFor(featured)}
+            {recent.length > 0 && (
+              <>
+                <div className="cat cat-row">
+                  최근에 고른 증상
+                  <button className="field-btn" onClick={recentStore.clear}>
+                    지우기
+                  </button>
+                </div>
+                <div className="chips">{recent.map(chip)}</div>
+                {guideFor(recent)}
+              </>
+            )}
+            <div className="cat" style={recent.length > 0 ? { marginTop: 18 } : undefined}>
+              어르신이 많이 찾는 증상
+            </div>
+            <div className="chips">{featured.filter((s) => !recent.includes(s)).map(chip)}</div>
+            {guideFor(featured.filter((s) => !recent.includes(s)))}
             <div className="cat" style={{ marginTop: 18 }}>
               아픈 곳을 눌러 보세요
             </div>

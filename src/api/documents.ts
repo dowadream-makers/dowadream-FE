@@ -18,6 +18,17 @@ export type DocumentExplain = {
   kindName?: string | null
   /** points 앞에서부터 몇 개가 '먼저 보세요'인지. 없거나 0이면 나누지 않음 */
   firstCount?: number
+  /** 문서에 적힌 약끼리 식약처 DUR 자료와 맞춰 본 결과. 약이 두 가지가 안 되거나 옛 서버면 없음 */
+  interactions?: DrugInteractions | null
+}
+
+export type DrugInteractions = {
+  /** false면 자료가 없어 확인하지 못함 */
+  checked: boolean
+  /** TABOO 함께 먹으면 안 되는 약(병용금기), DUPLICATE 비슷한 효과의 약이 겹침 */
+  warnings: { kind: 'TABOO' | 'DUPLICATE'; drugs: string[]; reason: string | null }[]
+  /** 이름이 확실하지 않거나 바르는 약이라 맞춰 보지 못한 약 */
+  unchecked: string[]
 }
 
 export type DrugCheck = {
