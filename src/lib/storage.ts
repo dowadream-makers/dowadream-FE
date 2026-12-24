@@ -5,6 +5,8 @@ export const KEYS = {
   favorites: 'dowadream.favorites',
   largeText: 'dowadream.largeText',
   region: 'dowadream.region',
+  /** 최근 고른 증상 이름. 건강 정보라 이 휴대폰에만 두고 서버로 보내지 않음 */
+  recentSymptoms: 'dowadream.recentSymptoms',
   login: 'dowadream.login',
   adminToken: 'dowadream.adminToken',
   /** 처음 이용 안내에 동의한 약관 버전 (lib/terms.ts TERMS_VERSION) */
@@ -50,6 +52,15 @@ export function useFavorites() {
   const ids: number[] = raw ? (JSON.parse(raw) as number[]) : []
   const toggle = (id: number) => set(JSON.stringify(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   return { ids, has: (id: number) => ids.includes(id), toggle }
+}
+
+const RECENT_MAX = 3
+
+export function useRecentSymptoms() {
+  const [raw, set] = useStored(KEYS.recentSymptoms)
+  const names: string[] = raw ? (JSON.parse(raw) as string[]) : []
+  const add = (name: string) => set(JSON.stringify([name, ...names.filter((n) => n !== name)].slice(0, RECENT_MAX)))
+  return { names, add, clear: () => set(null) }
 }
 
 export type LoginProvider = 'google' | 'kakao' | 'naver'

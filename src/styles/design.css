@@ -496,3 +496,14 @@ button.row:last-child{border-bottom:0}
 .hosp-copy code{font-size:14px;word-break:break-all}
 .hosp-pick{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:#fff;padding:12px 6px;font-size:16px}
 .hosp-pick:hover{background:var(--blush)}
+
+/* 2차 자문: 최근 증상 제목 줄, 약끼리 주의, 신고 */
+.cat-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.drug-warn{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--red-soft);color:var(--red-ink);word-break:keep-all}
+.drug-warn h3{font-size:19px;font-weight:900}
+.drug-warn ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.drug-warn li{font-size:18px;font-weight:700;line-height:1.5}
+.drug-warn li b,.drug-warn li small{display:block}
+.drug-warn li small{font-size:16px}
+.drug-warn p{margin-top:10px;font-size:17px;font-weight:700;line-height:1.5}
+.help-report{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:8px;padding:0 4px;border:0;background:none;font:inherit;font-size:17px;font-weight:800;color:var(--red-ink)}

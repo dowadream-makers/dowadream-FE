@@ -14,18 +14,21 @@ import {
   fetchOpenHelpRequests,
   giveUpHelpRequest,
   meetText,
+  reportHelp,
   saveHelpProfile,
   SCHOOL_LEVELS,
   STATUS_NAMES,
+  type HelperStatus,
   type HelpKind,
   type HelpRequest,
   type HelpRole,
+  type ReportReason,
   type SchoolLevel,
 } from '../api/help'
 import { useHospitals } from '../api/hospitals'
 import Icon from '../components/Icon'
 import VoiceButton from '../components/VoiceButton'
-import { ConfirmModal } from '../components/Overlay'
+import { ConfirmModal, Modal } from '../components/Overlay'
 import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
 import { formatDistance, mobileOS, naverRouteUrl, naverWebRouteUrl } from '../lib/format'
 import { DEFAULT_COORDS, useLocation } from '../lib/location'
@@ -100,7 +103,12 @@ export default function HelpPage() {
         <ElderView token={token} footer={<ChangeRole label="학생 봉사자로 바꾸기" onClick={() => setChanging(true)} />} />
       ) : (
         <>
-          <StudentView token={token} schoolLevel={profile.data.schoolLevel ?? 'UNIV'} />
+          <StudentView
+            token={token}
+            schoolLevel={profile.data.schoolLevel ?? 'UNIV'}
+            helperStatus={profile.data.helperStatus ?? 'PENDING'}
+            onRecheck={() => void profile.refetch()}
+          />
           <ChangeRole label="도움 받는 쪽으로 바꾸기" onClick={() => setChanging(true)} />
         </>
       )}
@@ -155,7 +163,7 @@ function Intro() {
       <div>
         <h2 style={{ fontSize: 23, fontWeight: 900, lineHeight: 1.3 }}>가까운 학생이 도와드려요</h2>
         <p className="muted" style={{ fontSize: 16, fontWeight: 600 }}>
-          어르신이 요청하면 근처 중·고등학생, 대학생 봉사자가 찾아가요.
+          어르신이 요청하면 운영자가 확인한 학생 봉사자가 찾아가요.
         </p>
       </div>
     </div>
@@ -244,6 +252,7 @@ function RoleChoose({
               </button>
             ))}
           </div>
+          <p className="form-hint">운영자가 확인한 뒤에 도울 수 있어요. 학교를 바꾸면 다시 확인해요.</p>
         </div>
       )}
       {error && <div className="form-err" role="alert">{error}</div>}
@@ -810,6 +819,59 @@ function StatusPill({ r }: { r: HelpRequest }) {
   return <span className={`badge ${cls}`}>{STATUS_NAMES[r.status]}</span>
 }
 
+const REPORT_REASONS: [ReportReason, string][] = [
+  ['NO_SHOW', '약속한 때 오지 않았어요'],
+  ['MONEY', '돈이나 물건을 달라고 했어요'],
+  ['RUDE', '말이나 행동이 불편했어요'],
+  ['OTHER', '다른 문제가 있어요'],
+]
+
+/** 신고: 글을 쓰지 않고 이유만 누르면 운영자에게 감 */
+function ReportButton({ r, token }: { r: HelpRequest; token: string }) {
+  const [state, setState] = useState<'closed' | 'open' | 'busy' | 'sent'>('closed')
+  const [error, setError] = useState<string | null>(null)
+  const send = async (reason: ReportReason) => {
+    setState('busy')
+    setError(null)
+    try {
+      await reportHelp(token, r.id, reason)
+      setState('sent')
+    } catch (e) {
+      setError(errorMessage(e))
+      setState('open')
+    }
+  }
+  if (state === 'sent') return <p className="form-ok" role="status">신고했어요. 운영자가 확인할게요.</p>
+  return (
+    <>
+      <button className="help-report" onClick={() => setState('open')}>
+        <Icon name="siren" size={20} />
+        신고하기
+      </button>
+      {state !== 'closed' && (
+        <Modal label="신고하기" onClose={() => setState('closed')}>
+          <h3>어떤 일이 있었나요?</h3>
+          <p>누르면 운영자에게 바로 알려요. 위험하면 먼저 112에 전화하세요.</p>
+          <div className="help-list">
+            {REPORT_REASONS.map(([reason, label]) => (
+              <button key={reason} className="help-opt" disabled={state === 'busy'} onClick={() => send(reason)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {error && <div className="form-err" role="alert">{error}</div>}
+          <a className="btn btn-line" style={{ marginTop: 12 }} href="tel:112">
+            112 전화하기
+          </a>
+          <button className="btn btn-ghost" onClick={() => setState('closed')}>
+            닫기
+          </button>
+        </Modal>
+      )}
+    </>
+  )
+}
+
 function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: string; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -855,6 +917,7 @@ function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: stri
           {busy ? '취소하는 중…' : '요청 취소'}
         </button>
       )}
+      {r.helper && <ReportButton r={r} token={token} />}
       {error && (
         <div className="form-err" role="alert">
           {error}
@@ -873,7 +936,17 @@ function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: stri
 
 // ── 학생 ──
 
-function StudentView({ token, schoolLevel }: { token: string; schoolLevel: SchoolLevel }) {
+function StudentView({
+  token,
+  schoolLevel,
+  helperStatus,
+  onRecheck,
+}: {
+  token: string
+  schoolLevel: SchoolLevel
+  helperStatus: HelperStatus
+  onRecheck: () => void
+}) {
   const [tab, setTab] = useState<'open' | 'mine'>('open')
   return (
     <>
@@ -885,7 +958,23 @@ function StudentView({ token, schoolLevel }: { token: string; schoolLevel: Schoo
           내 활동
         </button>
       </div>
-      {tab === 'open' ? (
+      {tab === 'open' && helperStatus !== 'APPROVED' ? (
+        <div className="card state">
+          {helperStatus === 'BLOCKED' ? (
+            <p>지금은 봉사 활동을 할 수 없어요.</p>
+          ) : (
+            <>
+              <p>
+                <b>운영자가 확인하고 있어요</b>
+              </p>
+              <p style={{ marginTop: 6 }}>어르신이 안심하실 수 있게 학생을 확인한 뒤 연결해요. 확인이 끝나면 여기에 요청이 보여요.</p>
+              <button className="btn btn-line btn-sm" onClick={onRecheck}>
+                확인됐는지 보기
+              </button>
+            </>
+          )}
+        </div>
+      ) : tab === 'open' ? (
         <OpenList token={token} onAccepted={() => setTab('mine')} />
       ) : (
         <Activities token={token} schoolLevel={schoolLevel} onFind={() => setTab('open')} />
@@ -1075,6 +1164,7 @@ function Activities({ token, schoolLevel, onFind }: { token: string; schoolLevel
               </div>
             )}
             {r.status === 'MATCHED' && !started && <p className="form-hint">만날 시간이 지나면 '도움 마침'을 누를 수 있어요.</p>}
+            {r.status !== 'CANCELED' && <ReportButton r={r} token={token} />}
           </div>
         )
       })}

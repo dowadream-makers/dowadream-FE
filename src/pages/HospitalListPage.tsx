@@ -46,6 +46,21 @@ export default function HospitalListPage() {
   const sorted = (list: Hospital[]) =>
     bySpecialist ? [...list].sort((a, b) => specialists(b) - specialists(a)) : list
 
+  // 관심 병원은 가까운 순·전문의 순과 상관없이 맨 위에. 이름으로 찾을 때는 찾은 순서 그대로
+  const favFirst = !favTab && !searchMode && data ? sorted(data.filter((h) => fav.has(h.id))) : []
+  const others = data ? sorted(favFirst.length > 0 ? data.filter((h) => !fav.has(h.id)) : data) : []
+
+  const card = (h: Hospital) => (
+    <HospitalCard
+      key={h.id}
+      h={h}
+      byDept={!favTab && !!dept}
+      detailHref={detailHref(h.id)}
+      onCall={() => setCall(h)}
+      onRoute={() => setRoute(h)}
+    />
+  )
+
   const setSort = (spec: boolean) => {
     const next = new URLSearchParams(params)
     if (spec) next.set('sort', 'spec')
@@ -177,21 +192,17 @@ export default function HospitalListPage() {
           </div>
         ) : (
           <>
-            {sorted(data)
-              .slice(0, shown)
-              .map((h) => (
-                <HospitalCard
-                  key={h.id}
-                  h={h}
-                  byDept={!favTab && !!dept}
-                  detailHref={detailHref(h.id)}
-                  onCall={() => setCall(h)}
-                  onRoute={() => setRoute(h)}
-                />
-              ))}
-            {data.length > shown && (
+            {favFirst.length > 0 && (
+              <>
+                <h2 className="sec-h" style={{ marginTop: 0 }}>관심 병원</h2>
+                {favFirst.map(card)}
+                {others.length > 0 && <h2 className="sec-h">다른 병원</h2>}
+              </>
+            )}
+            {others.slice(0, shown).map(card)}
+            {others.length > shown && (
               <button className="btn btn-line" onClick={() => setShown(shown + PAGE)}>
-                병원 더 보기 ({data.length - shown}곳 남음)
+                병원 더 보기 ({others.length - shown}곳 남음)
               </button>
             )}
           </>

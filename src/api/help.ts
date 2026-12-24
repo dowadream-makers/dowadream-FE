@@ -7,7 +7,15 @@ export type SchoolLevel = 'UNIV' | 'HIGH' | 'MIDDLE'
 export type HelpKind = 'HOSPITAL' | 'PAPER' | 'PHONE' | 'OTHER'
 export type HelpStatus = 'OPEN' | 'MATCHED' | 'DONE' | 'CONFIRMED' | 'CANCELED'
 
-export type HelpProfile = { role: HelpRole | null; schoolName: string | null; schoolLevel: SchoolLevel | null }
+/** 학생 봉사자 확인 상태. APPROVED만 어르신 요청을 보고 수락할 수 있음 */
+export type HelperStatus = 'PENDING' | 'APPROVED' | 'BLOCKED'
+
+export type HelpProfile = {
+  role: HelpRole | null
+  schoolName: string | null
+  schoolLevel: SchoolLevel | null
+  helperStatus: HelperStatus | null
+}
 
 export type HelpRequest = {
   id: number
@@ -38,6 +46,18 @@ export type HelpStudent = {
   active: number
   confirmed: number
   totalHours: number
+  helperStatus: HelperStatus
+}
+
+export type ReportReason = 'NO_SHOW' | 'MONEY' | 'RUDE' | 'OTHER'
+
+export type HelpReport = {
+  id: number
+  reasonName: string
+  reporterRole: HelpRole
+  createdAt: string
+  handledAt: string | null
+  request: HelpRequest
 }
 
 export const SCHOOL_LEVELS: Record<SchoolLevel, string> = { UNIV: '대학교', HIGH: '고등학교', MIDDLE: '중학교' }
@@ -67,11 +87,17 @@ export const fetchOpenHelpRequests = (token: string, lat?: number, lng?: number)
 export const acceptHelpRequest = (token: string, id: number) => request<HelpRequest>('POST', `/api/help/requests/${id}/accept`, token)
 export const giveUpHelpRequest = (token: string, id: number) => request<HelpRequest>('POST', `/api/help/requests/${id}/give-up`, token)
 export const doneHelpRequest = (token: string, id: number) => request<HelpRequest>('POST', `/api/help/requests/${id}/done`, token)
+export const reportHelp = (token: string, id: number, reason: ReportReason) =>
+  request<void>('POST', `/api/help/requests/${id}/report`, token, { reason })
 export const fetchMyActivities = (token: string) => request<HelpRequest[]>('GET', '/api/help/activities', token)
 
 // 운영자
 export const fetchAdminHelpRequests = (token: string) => request<HelpRequest[]>('GET', '/api/admin/help/requests', token)
 export const fetchAdminHelpStudents = (token: string) => request<HelpStudent[]>('GET', '/api/admin/help/students', token)
+export const adminSetHelper = (token: string, id: number, action: 'approve' | 'block') =>
+  request<void>('POST', `/api/admin/help/students/${id}/${action}`, token)
+export const fetchAdminHelpReports = (token: string) => request<HelpReport[]>('GET', '/api/admin/help/reports', token)
+export const adminHandleReport = (token: string, id: number) => request<void>('POST', `/api/admin/help/reports/${id}/handled`, token)
 export const adminAssignHelp = (token: string, id: number, helperId: number) =>
   request<HelpRequest>('POST', `/api/admin/help/requests/${id}/assign`, token, { helperId })
 export const adminConfirmHelp = (token: string, id: number, hours: number, note?: string) =>
