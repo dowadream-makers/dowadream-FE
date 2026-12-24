@@ -93,7 +93,7 @@ export default function LoginPage() {
             병원을 찾을 수 있어요
           </h2>
           <p className="muted" style={{ fontSize: 17, marginTop: 6, fontWeight: 600 }}>
-            관심 병원을 저장할 때만 로그인해 주세요.
+            관심 병원, 문서 쉽게 보기, 생활 도움을 쓸 때만 로그인해 주세요.
           </p>
         </div>
 

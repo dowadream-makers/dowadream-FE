@@ -9,6 +9,7 @@ import {
   type AdminAccount,
 } from '../api/admin'
 import { errorMessage } from '../api/client'
+import { ErrorState, LoadingState } from '../components/Screen'
 
 type Props = { token: string; onError: (e: unknown) => void }
 
@@ -27,9 +28,9 @@ export default function AdminAccountsTab({ token, onError }: Props) {
       </p>
       <NewAccount token={token} onError={onError} onSaved={() => accounts.refetch()} />
       {accounts.isPending ? (
-        <div className="state">불러오는 중…</div>
+        <LoadingState />
       ) : accounts.isError ? (
-        <div className="state">{errorMessage(accounts.error)}</div>
+        <ErrorState message={errorMessage(accounts.error)} onRetry={() => void accounts.refetch()} />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">

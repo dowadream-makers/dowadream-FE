@@ -16,6 +16,7 @@ import {
 import { ApiError, errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
+import { ErrorState, LoadingState } from '../components/Screen'
 import { timeAgo } from '../lib/format'
 import AdminAccountsTab from './AdminAccountsTab'
 import { AdminDocsTab, AdminHelpTab } from './AdminHelpTab'
@@ -81,9 +82,9 @@ function AdminHome({ token, logout }: { token: string; logout: () => void }) {
       </header>
       <main className="admin-main">
         {me.isPending ? (
-          <div className="state">불러오는 중…</div>
+          <LoadingState />
         ) : me.isError ? (
-          <div className="state">{errorMessage(me.error)}</div>
+          <ErrorState message={errorMessage(me.error)} onRetry={() => void me.refetch()} />
         ) : shown === 'hospitals' ? (
           <HospitalsTab token={token} onError={onError} />
         ) : shown === 'members' ? (
@@ -174,9 +175,9 @@ function HospitalsTab({ token, onError }: TabProps) {
         </label>
       </div>
       {query.isPending ? (
-        <div className="state">불러오는 중…</div>
+        <LoadingState />
       ) : query.isError ? (
-        <div className="state">{errorMessage(query.error)}</div>
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -346,9 +347,9 @@ function MembersTab({ token, onError }: TabProps) {
         </label>
       </div>
       {query.isPending ? (
-        <div className="state">불러오는 중…</div>
+        <LoadingState />
       ) : query.isError ? (
-        <div className="state">{errorMessage(query.error)}</div>
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">

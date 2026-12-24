@@ -42,7 +42,7 @@ export default function EmergencyPage() {
         </button>
       </div>
       {open && (
-        <Modal onClose={() => setOpen(false)}>
+        <Modal label="119 연락 안내" onClose={() => setOpen(false)}>
           <div className="round-ic" style={{ background: 'var(--red-soft)' }}>
             <Icon name="phone" size={40} style={{ color: 'var(--red)' }} />
           </div>

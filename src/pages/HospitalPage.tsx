@@ -22,6 +22,7 @@ import {
 import { ApiError, BASE_URL, errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
+import { ErrorState, LoadingState } from '../components/Screen'
 import { computeFromRows, fromDaily, guessColumns, type ColumnMap } from '../lib/consultCalc'
 import { timeAgo } from '../lib/format'
 import { KEYS, useStored } from '../lib/storage'
@@ -111,9 +112,9 @@ function HospitalHome({ token, logout }: { token: string; logout: () => void }) 
       </header>
       <main className="admin-main">
         {me.isPending ? (
-          <div className="state">불러오는 중…</div>
+          <LoadingState />
         ) : me.isError ? (
-          <div className="state">{errorMessage(me.error)}</div>
+          <ErrorState message={errorMessage(me.error)} onRetry={() => void me.refetch()} />
         ) : hospitalId ? (
           <HospitalBody token={token} id={hospitalId} onError={onError} />
         ) : (
@@ -201,9 +202,9 @@ function HospitalBody({ token, id, onError }: { token: string; id: number; onErr
     queryFn: () => fetchHospitalPage(token, id).catch((e) => (onError(e), Promise.reject(e))),
     refetchInterval: 30_000, // 장치 값은 3분, 직원 입력은 30분 뒤 사라지므로 자주 새로
   })
-  if (query.isPending) return <div className="state">불러오는 중…</div>
+  if (query.isPending) return <LoadingState />
   // 새로 고침이 잠깐 실패해도 있던 화면(방금 만든 장치 키 포함)은 그대로 둔다
-  if (!query.data) return <div className="state">{errorMessage(query.error)}</div>
+  if (!query.data) return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
   const data = query.data
   const props = { token, data, onError, reload: () => query.refetch() }
   return (

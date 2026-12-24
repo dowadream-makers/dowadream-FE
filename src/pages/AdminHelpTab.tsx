@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { fetchDocumentStats } from '../api/admin'
 import { errorMessage } from '../api/client'
+import { ErrorState, LoadingState } from '../components/Screen'
 import {
   adminAssignHelp,
   adminCancelHelp,
@@ -66,9 +67,9 @@ export function AdminHelpTab({ token, onError }: Props) {
         </nav>
       </div>
       {requests.isPending ? (
-        <div className="state">불러오는 중…</div>
+        <LoadingState />
       ) : requests.isError ? (
-        <div className="state">{errorMessage(requests.error)}</div>
+        <ErrorState message={errorMessage(requests.error)} onRetry={() => void requests.refetch()} />
       ) : (
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -230,8 +231,8 @@ export function AdminDocsTab({ token, onError }: Props) {
     queryFn: () => fetchDocumentStats(token).catch((e) => (onError(e), Promise.reject(e))),
     refetchInterval: 60_000,
   })
-  if (stats.isPending) return <div className="state">불러오는 중…</div>
-  if (stats.isError) return <div className="state">{errorMessage(stats.error)}</div>
+  if (stats.isPending) return <LoadingState />
+  if (stats.isError) return <ErrorState message={errorMessage(stats.error)} onRetry={() => void stats.refetch()} />
   const d = stats.data
   const today = d.days[0]
   const sum = (k: 'text' | 'image' | 'failed') => d.days.reduce((s, x) => s + x[k], 0)

@@ -24,6 +24,11 @@ export function useHospitals(filter: HospitalFilter, coords: Coords, enabled = t
       }),
     refetchInterval: REFRESH_MS,
     enabled,
+    // 이름을 한 글자씩 넣거나 내 위치를 찾는 동안 목록이 사라졌다 나타나지 않게. 진료과·관심 병원이 바뀌면 새로 불러옴
+    placeholderData: (prev, prevQuery) => {
+      const before = prevQuery?.queryKey[1] as HospitalFilter | undefined
+      return before && before.dept === filter.dept && !before.ids === !filter.ids ? prev : undefined
+    },
   })
 }
 

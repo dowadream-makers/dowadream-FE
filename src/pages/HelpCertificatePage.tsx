@@ -4,7 +4,7 @@ import { Navigate } from 'react-router'
 import { errorMessage } from '../api/client'
 import { CREDIT_NAMES, fetchHelpProfile, fetchMyActivities, meetText, SCHOOL_LEVELS } from '../api/help'
 import Icon from '../components/Icon'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, ErrorState, LoadingState, Screen } from '../components/Screen'
 import { useLogin } from '../lib/storage'
 
 /**
@@ -31,9 +31,15 @@ export default function HelpCertificatePage() {
       </div>
       <div className="content">
         {list.isPending || profile.isPending ? (
-          <div className="state">불러오는 중…</div>
-        ) : list.isError ? (
-          <div className="state">{errorMessage(list.error)}</div>
+          <LoadingState />
+        ) : list.isError || profile.isError ? (
+          <ErrorState
+            message={errorMessage(list.error ?? profile.error)}
+            onRetry={() => {
+              void list.refetch()
+              void profile.refetch()
+            }}
+          />
         ) : (
           <>
             <article className="cert">

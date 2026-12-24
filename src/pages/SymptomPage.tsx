@@ -5,7 +5,7 @@ import { SYMPTOM_AREAS, isFeatured, useSymptoms } from '../api/symptoms'
 import type { Symptom } from '../api/types'
 import Icon from '../components/Icon'
 import { Modal, SoonSheet } from '../components/Overlay'
-import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
+import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
 import { SYMPTOM_GUIDES } from '../lib/symptomGuide'
 
 /** 03 증상 선택(많이 찾는 증상 + 부위 칸) · 04 부위별 증상(?area=) · 이름으로 찾기(?find=1) · 05 확인 경고 */
@@ -79,7 +79,7 @@ export default function SymptomPage() {
     <Screen>
       <AppBar title="증상 선택" back right={<FontButton />} />
       <div className="content">
-        {isPending && <p className="state">증상을 불러오는 중이에요…</p>}
+        {isPending && <LoadingState message="증상을 불러오는 중이에요…" />}
         {error && <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />}
         {data && area && (
           <>
@@ -99,7 +99,7 @@ export default function SymptomPage() {
             {backPill}
             <label className="field" style={{ marginTop: 14 }}>
               <Icon name="search" size={22} style={{ color: 'var(--teal)' }} />
-              <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="증상 이름 (예: 소변, 잇몸)" />
+              <input autoFocus aria-label="증상 이름" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="증상 이름 (예: 소변, 잇몸)" />
             </label>
             {q && <div className="chips one" style={{ marginTop: 14 }}>{found.map(chip)}</div>}
             {q && found.length === 0 && <p className="state">찾는 증상이 없어요. 아픈 곳을 눌러 골라 주세요.</p>}
@@ -142,7 +142,7 @@ export default function SymptomPage() {
         )}
       </div>
       <div className="bottom-bar">
-        <button className="btn btn-pink" disabled={!picked} style={{ opacity: picked ? 1 : 0.5 }} onClick={() => setConfirming(true)}>
+        <button className="btn btn-pink" disabled={!picked} onClick={() => setConfirming(true)}>
           {picked ? `${picked.name} · 병원 찾기` : '증상을 골라 주세요'}
           {picked && <Icon name="next" size={22} />}
         </button>
@@ -164,7 +164,7 @@ export default function SymptomPage() {
         </SoonSheet>
       )}
       {confirming && (
-        <Modal onClose={() => setConfirming(false)}>
+        <Modal label="증상에 맞는 병원인지 확인" onClose={() => setConfirming(false)}>
           <div className="round-ic pulse" style={{ background: 'var(--amber-soft)' }}>
             <Icon name="s-wait" size={44} />
           </div>

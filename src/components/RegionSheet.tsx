@@ -23,7 +23,7 @@ export default function RegionSheet({ onClose }: { onClose: () => void }) {
         <span>지금은 노원구 병원만 찾을 수 있어요.</span>
       </div>
       {REGIONS.map((r) => (
-        <button key={r} className="row" onClick={() => choose(r)}>
+        <button key={r} className="row" aria-pressed={r === region} onClick={() => choose(r)}>
           <span className={`radio${r === region ? ' on' : ''}`} />
           <span className="t">{r}</span>
         </button>
