@@ -4,7 +4,7 @@ import { updateNickname } from '../api/auth'
 import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
-import { Modal, SoonSheet } from '../components/Overlay'
+import { ConfirmModal, SoonPill, SoonSheet } from '../components/Overlay'
 import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
@@ -40,7 +40,7 @@ export default function MyPage() {
   const [open, setOpen] = useState<'settings' | 'visited' | 'logout' | null>(null)
 
   const rows = [
-    { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처', onClick: () => setOpen('settings') },
+    { icon: 'gear', box: { background: 'var(--teal-soft)', color: 'var(--teal-ink)' }, t: '편의 설정', d: '읽기 속도 · 주소 · 연락처', soon: true, onClick: () => setOpen('settings') },
     { icon: 'pin', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '검색 지역', d: region, onClick: () => setRegionOpen(true) },
     { icon: 's-info', box: { background: '#EEF6FF' }, t: '서비스 안내', d: '시연 데이터와 의료 안내 범위', onClick: () => navigate('/about') },
     { icon: 'shield', box: { background: 'var(--blush)', color: 'var(--pink)' }, t: '약관·개인정보 안내', d: '이용약관 · 개인정보 · 위치 정보', onClick: () => navigate('/terms') },
@@ -52,11 +52,11 @@ export default function MyPage() {
       <div className="content">
         {loggedIn ? (
           <>
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+            <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
               <div className="round-ic" style={{ background: 'var(--blush)', width: 60, height: 60, margin: 0 }}>
                 <Icon name="user" size={32} style={{ color: 'var(--pink)' }} />
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ flex: '1 1 130px', minWidth: 0 }}>
                 <div style={{ fontSize: 21, fontWeight: 900 }}>{info?.nickname ?? '도와드림 이용자'}님</div>
                 <div className="pill pill-blush" style={{ marginTop: 4 }}>
                   {info && PROVIDER_NAMES[info.provider]}로 로그인
@@ -100,9 +100,10 @@ export default function MyPage() {
                 <Icon name="star" size={34} style={{ color: 'var(--pink)' }} />
                 관심 병원
               </Link>
-              <button className="tile" style={{ height: 120, border: 0 }} onClick={() => setOpen('visited')}>
+              <button className="tile" style={{ height: 120, border: 0, gap: 6 }} onClick={() => setOpen('visited')}>
                 <Icon name="s-ok" size={34} />
                 다녀온 병원
+                <SoonPill />
               </button>
             </div>
           </>
@@ -113,7 +114,7 @@ export default function MyPage() {
             </div>
             <div style={{ fontSize: 21, fontWeight: 900 }}>로그인 없이도 쓸 수 있어요</div>
             <p className="muted" style={{ fontSize: 16, margin: '6px 0 14px', fontWeight: 600 }}>
-              관심 병원 저장만 로그인이 필요해요.
+              관심 병원, 문서 쉽게 보기, 생활 도움을 쓸 때만 로그인해 주세요.
             </p>
             <Link to="/login" className="btn btn-pink btn-sm">
               로그인 / 처음 시작하기
@@ -127,7 +128,9 @@ export default function MyPage() {
                 <Icon name={r.icon} size={26} />
               </span>
               <div>
-                <div className="t">{r.t}</div>
+                <div className="t">
+                  {r.t} {r.soon && <SoonPill />}
+                </div>
                 <div className="d">{r.d}</div>
               </div>
               <Icon name="next" size={22} className="chev" />
@@ -157,22 +160,17 @@ export default function MyPage() {
         </SoonSheet>
       )}
       {open === 'logout' && (
-        <Modal onClose={() => setOpen(null)}>
-          <h3>로그아웃할까요?</h3>
-          <p>관심 병원 목록은 이 휴대폰에 그대로 남아요.</p>
-          <button
-            className="btn btn-pink"
-            onClick={() => {
-              logout()
-              setOpen(null)
-            }}
-          >
-            로그아웃
-          </button>
-          <button className="btn btn-ghost" onClick={() => setOpen(null)}>
-            취소
-          </button>
-        </Modal>
+        <ConfirmModal
+          title="로그아웃할까요?"
+          confirmLabel="로그아웃"
+          onConfirm={() => {
+            logout()
+            setOpen(null)
+          }}
+          onClose={() => setOpen(null)}
+        >
+          관심 병원 목록은 이 휴대폰에 그대로 남아요.
+        </ConfirmModal>
       )}
     </Screen>
   )

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
 import {
@@ -25,7 +25,8 @@ import {
 import { useHospitals } from '../api/hospitals'
 import Icon from '../components/Icon'
 import VoiceButton from '../components/VoiceButton'
-import { AppBar, FontButton, Screen } from '../components/Screen'
+import { ConfirmModal } from '../components/Overlay'
+import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
 import { formatDistance, mobileOS, naverRouteUrl, naverWebRouteUrl } from '../lib/format'
 import { DEFAULT_COORDS, useLocation } from '../lib/location'
 import { useFavorites, useLogin } from '../lib/storage'
@@ -67,13 +68,13 @@ export default function HelpPage() {
   if (profile.isPending)
     return (
       <Shell>
-        <div className="state">불러오는 중…</div>
+        <LoadingState />
       </Shell>
     )
   if (profile.isError)
     return (
       <Shell>
-        <div className="state">{errorMessage(profile.error)}</div>
+        <ErrorState message={errorMessage(profile.error)} onRetry={() => void profile.refetch()} />
       </Shell>
     )
 
@@ -241,7 +242,7 @@ function RoleChoose({
           </div>
         </div>
       )}
-      {error && <div className="form-err">{error}</div>}
+      {error && <div className="form-err" role="alert">{error}</div>}
       <button
         className="btn btn-pink"
         style={{ marginTop: 16 }}
@@ -352,9 +353,9 @@ function ElderView({ token, footer }: { token: string; footer: ReactNode }) {
       </button>
       <h3 className="sec-h">내 요청</h3>
       {mine.isPending ? (
-        <div className="state">불러오는 중…</div>
+        <LoadingState />
       ) : mine.isError ? (
-        <div className="state">{errorMessage(mine.error)}</div>
+        <ErrorState message={errorMessage(mine.error)} onRetry={() => void mine.refetch()} />
       ) : mine.data.length === 0 ? (
         <p className="note">아직 요청이 없어요.</p>
       ) : (
@@ -369,6 +370,8 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   const [kind, setKind] = useState<HelpKind>('HOSPITAL')
   const [day, setDay] = useState(1)
   const [step, setStep] = useState(0)
+  const [reached, setReached] = useState(0) // 가 본 가장 뒤 단계. 아직 고르지 않은 단계의 기본값은 고른 것처럼 보이지 않게
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const [hour, setHour] = useState(10)
   const [pick, setPick] = useState<PlacePick | null>(null)
   const [customPlace, setCustomPlace] = useState('')
@@ -442,6 +445,8 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   const last = STEP_TITLES.length - 1
   const go = (n: number) => {
     setStep(n)
+    setReached((r) => Math.max(r, n))
+    titleRef.current?.focus({ preventScroll: true }) // 화면 읽기가 새 질문부터 읽게
     window.scrollTo(0, 0)
   }
   /** 하나만 고르는 단계는 누르면 바로 다음으로 (누를 일 줄이기) */
@@ -449,6 +454,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
     fn()
     go(step + 1)
   }
+  const answered = step < reached
   const back = () => (step === 0 ? onCancel?.() : go(step - 1))
   const todayHourPast = (h: number) => day === 0 && new Date(now).getHours() >= h
 
@@ -470,14 +476,15 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
           {STEP_TITLES.length}단계 중 {step + 1}단계
         </span>
       </div>
-      <h2 className="help-q">{STEP_TITLES[step]}</h2>
+      <h2 className="help-q" ref={titleRef} tabIndex={-1} aria-live="polite">{STEP_TITLES[step]}</h2>
 
       {step === 0 && (
         <div className="help-tiles">
           {KINDS.map((k) => (
             <button
               key={k.kind}
-              className={`help-tile${kind === k.kind ? ' on' : ''}`}
+              className={`help-tile${answered && kind === k.kind ? ' on' : ''}`}
+              aria-pressed={answered && kind === k.kind}
               onClick={() => pickAndNext(() => chooseKind(k.kind))}
             >
               <Icon name={k.icon} size={44} />
@@ -491,7 +498,12 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
         <>
           <div className="help-hours big">
             {QUICK_DAYS.map((d) => (
-              <button key={d} className={`help-opt help-day${day === d ? ' on' : ''}`} onClick={() => pickAndNext(() => setDay(d))}>
+              <button
+                key={d}
+                className={`help-opt help-day${answered && day === d ? ' on' : ''}`}
+                aria-pressed={answered && day === d}
+                onClick={() => pickAndNext(() => setDay(d))}
+              >
                 <b>{dayLabel(d).split(' ')[0]}</b>
                 {dayLabel(d).split(' ')[1]}
               </button>
@@ -500,7 +512,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
           <p className="help-sub" style={{ marginTop: 18 }}>
             다른 날은 달력에서 고르세요
           </p>
-          <DayCalendar now={now} day={day} onPick={(d) => pickAndNext(() => setDay(d))} />
+          <DayCalendar now={now} day={answered ? day : null} onPick={(d) => pickAndNext(() => setDay(d))} />
         </>
       )}
 
@@ -516,7 +528,8 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
                 {(hs as number[]).map((h) => (
                   <button
                     key={h}
-                    className={`help-opt${hour === h ? ' on' : ''}`}
+                    className={`help-opt${answered && hour === h ? ' on' : ''}`}
+                    aria-pressed={answered && hour === h}
                     disabled={todayHourPast(h)}
                     onClick={() => pickAndNext(() => setHour(h))}
                   >
@@ -677,7 +690,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
             </div>
             <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요.</p>
           </details>
-          {error && <div className="form-err">{error}</div>}
+          {error && <div className="form-err" role="alert">{error}</div>}
           <div className="help-next">
             <button className="btn btn-pink" disabled={busy || past || !place} onClick={send}>
               {busy ? '보내는 중…' : '도움 요청 보내기'}
@@ -689,14 +702,14 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   )
 }
 
-/** 만날 날 달력 (12/18 QA: 목록에 없는 날도 고르게). 오늘부터 MAX_DAY일 뒤까지만 누를 수 있음. day는 오늘부터 며칠 뒤 */
-function DayCalendar({ now, day, onPick }: { now: number; day: number; onPick: (day: number) => void }) {
+/** 만날 날 달력 (12/18 QA: 목록에 없는 날도 고르게). 오늘부터 MAX_DAY일 뒤까지만 누를 수 있음. day는 오늘부터 며칠 뒤, 아직 안 골랐으면 null */
+function DayCalendar({ now, day, onPick }: { now: number; day: number | null; onPick: (day: number) => void }) {
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
   const lastDay = new Date(today)
   lastDay.setDate(lastDay.getDate() + MAX_DAY)
   const picked = new Date(today)
-  picked.setDate(picked.getDate() + day)
+  picked.setDate(picked.getDate() + (day ?? 0))
   // 처음엔 고른 날이 있는 달을 보여 줌
   const [month, setMonth] = useState(() => new Date(picked.getFullYear(), picked.getMonth(), 1))
   const isFirst = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()
@@ -773,14 +786,17 @@ function StatusPill({ r }: { r: HelpRequest }) {
 
 function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: string; onChanged: () => void }) {
   const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const cancel = async () => {
-    if (!window.confirm('이 요청을 취소할까요?')) return
+    setAsking(false)
     setBusy(true)
+    setError(null)
     try {
       await cancelHelpRequest(token, r.id)
       onChanged()
     } catch (e) {
-      window.alert(errorMessage(e))
+      setError(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -809,9 +825,21 @@ function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: stri
         </p>
       )}
       {(r.status === 'OPEN' || r.status === 'MATCHED') && (
-        <button className="btn btn-line btn-sm" style={{ marginTop: 12 }} disabled={busy} onClick={cancel}>
-          요청 취소
+        <button className="btn btn-line btn-sm" style={{ marginTop: 12 }} disabled={busy} onClick={() => setAsking(true)}>
+          {busy ? '취소하는 중…' : '요청 취소'}
         </button>
+      )}
+      {error && (
+        <div className="form-err" role="alert">
+          {error}
+        </div>
+      )}
+      {asking && (
+        <ConfirmModal title="이 요청을 취소할까요?" confirmLabel="요청 취소하기" onConfirm={cancel} onClose={() => setAsking(false)}>
+          {meetText(r.meetAt)}
+          <br />
+          {r.place}에서 만나는 {r.kindName}이에요.
+        </ConfirmModal>
       )}
     </div>
   )
@@ -824,17 +852,17 @@ function StudentView({ token, schoolLevel }: { token: string; schoolLevel: Schoo
   return (
     <>
       <div className="seg" style={{ marginBottom: 14 }}>
-        <button className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>
+        <button aria-pressed={tab === 'open'} className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>
           도움 기다리는 분
         </button>
-        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>
+        <button aria-pressed={tab === 'mine'} className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>
           내 활동
         </button>
       </div>
       {tab === 'open' ? (
         <OpenList token={token} onAccepted={() => setTab('mine')} />
       ) : (
-        <Activities token={token} schoolLevel={schoolLevel} />
+        <Activities token={token} schoolLevel={schoolLevel} onFind={() => setTab('open')} />
       )}
     </>
   )
@@ -850,10 +878,11 @@ function OpenList({ token, onAccepted }: { token: string; onAccepted: () => void
     refetchInterval: 60_000,
   })
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [asking, setAsking] = useState<HelpRequest | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const accept = async (r: HelpRequest) => {
-    if (!window.confirm(`${meetText(r.meetAt)}, ${r.place}에서 만나는 ${r.kindName} 요청을 수락할까요?`)) return
+    setAsking(null)
     setBusyId(r.id)
     setError(null)
     try {
@@ -867,8 +896,8 @@ function OpenList({ token, onAccepted }: { token: string; onAccepted: () => void
     }
   }
 
-  if (!ready || list.isPending) return <div className="state">가까운 요청을 찾는 중…</div>
-  if (list.isError) return <div className="state">{errorMessage(list.error)}</div>
+  if (!ready || list.isPending) return <LoadingState message="가까운 요청을 찾는 중이에요…" />
+  if (list.isError) return <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
   return (
     <>
       <p className="note" style={{ marginBottom: 10 }}>
@@ -876,11 +905,11 @@ function OpenList({ token, onAccepted }: { token: string; onAccepted: () => void
         연락처가 보여요.
       </p>
       {error && (
-        <div className="form-err" style={{ marginBottom: 10 }}>
+        <div className="form-err" role="alert" style={{ marginBottom: 10 }}>
           {error}
         </div>
       )}
-      {list.data.length === 0 && <div className="state">지금은 기다리는 요청이 없어요.</div>}
+      {list.data.length === 0 && <div className="state">지금은 기다리는 요청이 없어요. 새 요청이 오면 여기에 보여요.</div>}
       {list.data.map((r) => (
         <div key={r.id} className="card help-card">
           <div className="help-card-top">
@@ -896,35 +925,46 @@ function OpenList({ token, onAccepted }: { token: string; onAccepted: () => void
               {r.memo}
             </p>
           )}
-          <button className="btn btn-teal btn-sm" style={{ marginTop: 12 }} disabled={busyId !== null} onClick={() => accept(r)}>
+          <button className="btn btn-teal btn-sm" style={{ marginTop: 12 }} disabled={busyId !== null} onClick={() => setAsking(r)}>
             {busyId === r.id ? '수락하는 중…' : '제가 도와드릴게요'}
           </button>
         </div>
       ))}
+      {asking && (
+        <ConfirmModal title="이 요청을 수락할까요?" confirmLabel="수락하기" onConfirm={() => accept(asking)} onClose={() => setAsking(null)}>
+          {meetText(asking.meetAt)}
+          <br />
+          {asking.place}에서 만나는 {asking.kindName}이에요.
+        </ConfirmModal>
+      )}
     </>
   )
 }
 
-function Activities({ token, schoolLevel }: { token: string; schoolLevel: SchoolLevel }) {
+function Activities({ token, schoolLevel, onFind }: { token: string; schoolLevel: SchoolLevel; onFind: () => void }) {
   const list = useQuery({ queryKey: ['help', 'activities', token], queryFn: () => fetchMyActivities(token) })
   const now = list.dataUpdatedAt // 목록을 받은 시각 기준
   const [busyId, setBusyId] = useState<number | null>(null)
 
-  const act = async (id: number, action: () => Promise<unknown>, ask: string) => {
-    if (!window.confirm(ask)) return
+  const [asking, setAsking] = useState<{ r: HelpRequest; what: 'done' | 'giveUp' } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const act = async (id: number, action: () => Promise<unknown>) => {
+    setAsking(null)
     setBusyId(id)
+    setError(null)
     try {
       await action()
       list.refetch()
     } catch (e) {
-      window.alert(errorMessage(e))
+      setError(errorMessage(e))
     } finally {
       setBusyId(null)
     }
   }
 
-  if (list.isPending) return <div className="state">불러오는 중…</div>
-  if (list.isError) return <div className="state">{errorMessage(list.error)}</div>
+  if (list.isPending) return <LoadingState />
+  if (list.isError) return <ErrorState message={errorMessage(list.error)} onRetry={() => void list.refetch()} />
   const confirmed = list.data.filter((r) => r.status === 'CONFIRMED')
   const hours = confirmed.reduce((s, r) => s + Number(r.hours ?? 0), 0)
   return (
@@ -942,7 +982,19 @@ function Activities({ token, schoolLevel }: { token: string; schoolLevel: School
           </Link>
         )}
       </div>
-      {list.data.length === 0 && <div className="state">아직 수락한 도움이 없어요.</div>}
+      {error && (
+        <div className="form-err" role="alert" style={{ marginBottom: 10 }}>
+          {error}
+        </div>
+      )}
+      {list.data.length === 0 && (
+        <div className="state">
+          <p>아직 수락한 도움이 없어요.</p>
+          <button className="btn btn-line btn-sm" onClick={onFind}>
+            도움 기다리는 분 보기
+          </button>
+        </div>
+      )}
       {list.data.map((r) => {
         const started = new Date(r.meetAt).getTime() <= now
         return (
@@ -983,14 +1035,14 @@ function Activities({ token, schoolLevel }: { token: string; schoolLevel: School
                 <button
                   className="btn btn-line"
                   disabled={busyId !== null}
-                  onClick={() => act(r.id, () => giveUpHelpRequest(token, r.id), '못 가게 됐나요? 다른 학생이 도울 수 있게 돌려놓을게요.')}
+                  onClick={() => setAsking({ r, what: 'giveUp' })}
                 >
                   못 가요
                 </button>
                 <button
                   className="btn btn-teal"
                   disabled={busyId !== null || !started}
-                  onClick={() => act(r.id, () => doneHelpRequest(token, r.id), '도움을 마쳤나요?')}
+                  onClick={() => setAsking({ r, what: 'done' })}
                 >
                   도움 마침
                 </button>
@@ -1000,6 +1052,26 @@ function Activities({ token, schoolLevel }: { token: string; schoolLevel: School
           </div>
         )
       })}
+      {asking?.what === 'giveUp' && (
+        <ConfirmModal
+          title="못 가게 됐나요?"
+          confirmLabel="못 가요"
+          onConfirm={() => act(asking.r.id, () => giveUpHelpRequest(token, asking.r.id))}
+          onClose={() => setAsking(null)}
+        >
+          다른 학생이 도울 수 있게 돌려놓을게요.
+        </ConfirmModal>
+      )}
+      {asking?.what === 'done' && (
+        <ConfirmModal
+          title="도움을 마쳤나요?"
+          confirmLabel="도움 마침"
+          onConfirm={() => act(asking.r.id, () => doneHelpRequest(token, asking.r.id))}
+          onClose={() => setAsking(null)}
+        >
+          운영자가 확인하면 확인서에 들어가요.
+        </ConfirmModal>
+      )}
     </>
   )
 }

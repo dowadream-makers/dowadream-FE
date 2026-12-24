@@ -29,12 +29,22 @@ export function AppBar({ title, back, right }: { title?: string; back?: boolean;
   )
 }
 
+/** 불러오는 중: 멈춘 게 아니라는 것이 보이게 돌아가는 표시 + 문구 */
+export function LoadingState({ message = '불러오는 중이에요…' }: { message?: string }) {
+  return (
+    <div className="state" role="status">
+      <div className="doc-spin" aria-hidden />
+      <p>{message}</p>
+    </div>
+  )
+}
+
 /** 불러오기 실패: 문구 + 다시 시도 */
 export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="state">
+    <div className="state" role="alert">
       <p>{message}</p>
-      <button className="btn btn-line btn-sm" style={{ marginTop: 14 }} onClick={onRetry}>
+      <button className="btn btn-line btn-sm" onClick={onRetry}>
         다시 시도
       </button>
     </div>

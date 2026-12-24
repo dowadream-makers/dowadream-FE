@@ -112,10 +112,11 @@ export default function FindPasswordPage() {
                 {sent ? '인증번호 다시 받기' : '인증번호 받기'}
               </button>
             </form>
-            {notice && <div className="form-ok">{notice}</div>}
+            {notice && <div className="form-ok" role="status">{notice}</div>}
             {sent && (
               <form onSubmit={change} noValidate>
                 <FormField
+                  autoFocus
                   label="인증번호 6자리"
                   value={code}
                   onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}

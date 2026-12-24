@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError, errorMessage } from '../api/client'
 import { useHospital } from '../api/hospitals'
 import FavButton from '../components/FavButton'
 import { HospitalSub } from '../components/HospitalCard'
 import { CallSheet, RouteSheet } from '../components/HospitalSheets'
 import Icon from '../components/Icon'
-import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
+import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
 import { LevelBadge, People } from '../components/Waiting'
 import { timeAgo } from '../lib/format'
 import { useLocation } from '../lib/location'
@@ -25,9 +25,15 @@ export default function HospitalDetailPage() {
       <Screen>
         <AppBar title="병원 정보" back right={<FontButton />} />
         {isPending ? (
-          <p className="state">불러오는 중이에요…</p>
+          <LoadingState message="병원 정보를 불러오는 중이에요…" />
         ) : error instanceof ApiError && error.status === 404 ? (
-          <p className="state">찾는 병원이 없어요.</p>
+          <div className="state">
+            <p>이 병원 정보를 찾지 못했어요.</p>
+            <p style={{ marginTop: 6 }}>병원 찾기에서 다시 골라 주세요.</p>
+            <Link to="/hospitals" replace className="btn btn-line btn-sm">
+              병원 찾기로 가기
+            </Link>
+          </div>
         ) : (
           <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
         )}
@@ -94,7 +100,7 @@ export default function HospitalDetailPage() {
           <dl>
             <div className="info-row">
               <dt>전화번호</dt>
-              <dd style={{ color: 'var(--teal-ink)' }}>
+              <dd style={{ color: h.phone ? 'var(--teal-ink)' : 'var(--ink-2)' }}>
                 {h.phone ? (
                   <button style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: 'inherit', textDecoration: 'underline' }} onClick={() => setSheet('call')}>
                     {h.phone}

@@ -41,7 +41,7 @@ export default function HospitalCard({
           <div className="h-name">
             {h.name}
             {h.demo && <span className="pill pill-blush" style={{ marginLeft: 6, height: 24, fontSize: 13 }}>시연</span>}
-            <Icon name="next" size={20} style={{ color: '#AAA' }} />
+            <Icon name="next" size={20} style={{ color: 'var(--ink-2)' }} />
           </div>
           <HospitalSub h={h} />
         </Link>

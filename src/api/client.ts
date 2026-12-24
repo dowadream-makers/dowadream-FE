@@ -33,5 +33,5 @@ export async function getJson<T>(path: string, params: Params = {}): Promise<T> 
 /** 화면에 보여 줄 오류 문장 */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message
-  return '정보를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+  return '연결하지 못했어요. 인터넷이 켜져 있는지 확인하고 다시 시도해 주세요.'
 }

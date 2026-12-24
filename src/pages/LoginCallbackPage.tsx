@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import Icon from '../components/Icon'
-import { AppBar, Screen } from '../components/Screen'
+import { AppBar, LoadingState, Screen } from '../components/Screen'
 import { useFinishLogin } from '../lib/finishLogin'
 
 const ERRORS: Record<string, string> = {
@@ -41,7 +41,7 @@ export default function LoginCallbackPage() {
             </Link>
           </div>
         ) : (
-          <div className="state">로그인하는 중…</div>
+          <LoadingState message="로그인하는 중이에요…" />
         )}
       </div>
     </Screen>

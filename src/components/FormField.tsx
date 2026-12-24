@@ -16,6 +16,7 @@ export default function FormField({ label, value, onChange, hint, error, right, 
   const autoId = useId()
   const inputId = id ?? autoId
   const isPassword = type === 'password'
+  const noteId = `${inputId}-note`
   return (
     <div className="form-item">
       <label className="form-label" htmlFor={inputId}>
@@ -28,6 +29,7 @@ export default function FormField({ label, value, onChange, hint, error, right, 
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? noteId : undefined}
           {...rest}
         />
         {isPassword && (
@@ -37,7 +39,15 @@ export default function FormField({ label, value, onChange, hint, error, right, 
         )}
         {right}
       </div>
-      {error ? <div className="form-err">{error}</div> : hint ? <div className="form-hint">{hint}</div> : null}
+      {error ? (
+        <div id={noteId} className="form-err" role="alert">
+          {error}
+        </div>
+      ) : hint ? (
+        <div id={noteId} className="form-hint">
+          {hint}
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -6,7 +6,7 @@ import type { Hospital } from '../api/types'
 import HospitalCard from '../components/HospitalCard'
 import { CallSheet, RouteSheet } from '../components/HospitalSheets'
 import Icon from '../components/Icon'
-import { AppBar, ErrorState, FontButton, Screen } from '../components/Screen'
+import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
 import { useLocation } from '../lib/location'
 import { useFavorites } from '../lib/storage'
@@ -72,10 +72,23 @@ export default function HospitalListPage() {
         </div>
 
         {!favTab && searchMode && (
-          <label className="field" style={{ marginTop: 12 }}>
+          <div className="field" style={{ marginTop: 12 }}>
             <Icon name="search" size={22} style={{ color: 'var(--teal)' }} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="병원 이름 찾기 (예: 내과)" />
-          </label>
+            <input
+              autoFocus
+              enterKeyHint="search"
+              aria-label="병원 이름"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              placeholder="병원 이름 찾기 (예: 내과)"
+            />
+            {q && (
+              <button className="field-btn" onClick={() => setQ('')}>
+                지우기
+              </button>
+            )}
+          </div>
         )}
         {showTip ? (
           <div className="tip" style={{ margin: '12px 0 14px' }}>
@@ -110,9 +123,15 @@ export default function HospitalListPage() {
         )}
 
         {favTab && fav.ids.length === 0 ? (
-          <p className="state">병원 카드의 별을 누르면 여기에 모여요.</p>
+          <div className="state">
+            <p>아직 관심 병원이 없어요.</p>
+            <p style={{ marginTop: 6 }}>병원 카드의 별을 누르면 여기에 모여요.</p>
+            <button className="btn btn-line btn-sm" onClick={() => setTab(false)}>
+              주변 병원 보기
+            </button>
+          </div>
         ) : isPending ? (
-          <p className="state">병원을 불러오는 중이에요…</p>
+          <LoadingState message="병원을 불러오는 중이에요…" />
         ) : error ? (
           <ErrorState message={errorMessage(error)} onRetry={() => void refetch()} />
         ) : data.length === 0 ? (
@@ -125,7 +144,7 @@ export default function HospitalListPage() {
             ) : (
               <p>조건에 맞는 병원이 없어요.</p>
             )}
-            <Link to="/symptom" className="btn btn-line btn-sm" style={{ marginTop: 14 }}>
+            <Link to="/symptom" className="btn btn-line btn-sm">
               증상으로 찾기
             </Link>
           </div>

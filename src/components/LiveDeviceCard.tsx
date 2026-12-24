@@ -20,7 +20,7 @@ export default function LiveDeviceCard() {
       <Link to={`/hospitals/${hospital.id}`} className="card" style={{ display: 'block' }} data-testid="live-device-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 19, fontWeight: 900 }}>
           {hospital.name}
-          <Icon name="next" size={20} style={{ color: '#AAA' }} />
+          <Icon name="next" size={20} style={{ color: 'var(--ink-2)' }} />
         </div>
         <WaitBox waiting={hospital.waiting} emptyText="지금은 인원을 셀 수 없어요" />
         <div style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: device.online ? 'var(--teal-ink)' : 'var(--ink-2)' }}>
