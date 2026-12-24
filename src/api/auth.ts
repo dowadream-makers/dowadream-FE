@@ -79,6 +79,17 @@ export const sendResetCode = (loginId: string, email: string) =>
 export const resetPassword = (body: { loginId: string; email: string; code: string; newPassword: string }) =>
   post<void>('/api/auth/password-reset', body, '비밀번호를 바꾸지 못했어요.')
 
+/** 탈퇴: 서버가 이름·아이디·이메일 등을 지움. 되돌릴 수 없음 */
+export async function withdraw(token: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE_URL}/api/me`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
+  }
+  if (!res.ok) return failed(res, '탈퇴하지 못했어요. 잠시 뒤 다시 해 주세요.')
+}
+
 export async function updateNickname(token: string, nickname: string): Promise<Me> {
   let res: Response
   try {

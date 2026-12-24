@@ -14,6 +14,10 @@ export type DocumentExplain = {
   drugs?: DrugCheck[]
   /** AI 글에는 있는데 원문에서 못 찾은 약 이름 */
   unverifiedDrugs?: string[]
+  /** 서버가 낱말로 가린 문서 종류 이름 (예: 약 안내). 모르거나 옛 서버면 없음 */
+  kindName?: string | null
+  /** points 앞에서부터 몇 개가 '먼저 보세요'인지. 없거나 0이면 나누지 않음 */
+  firstCount?: number
 }
 
 export type DrugCheck = {

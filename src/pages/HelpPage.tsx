@@ -85,6 +85,7 @@ export default function HelpPage() {
         <RoleChoose
           token={token}
           current={profile.data}
+          initial={role === 'ELDER' ? 'STUDENT' : role === 'STUDENT' ? 'ELDER' : null}
           onDone={() => {
             setChanging(false)
             profile.refetch()
@@ -166,13 +167,16 @@ function Intro() {
 function RoleChoose({
   token,
   current,
+  initial,
   onDone,
 }: {
   token: string
+  /** 처음 골라 둘 역할. 바꾸러 왔으면 바꾸려는 쪽 */
+  initial: HelpRole | null
   current: { role: HelpRole | null; schoolName: string | null; schoolLevel: SchoolLevel | null }
   onDone: () => void
 }) {
-  const [role, setRole] = useState<HelpRole | null>(current.role)
+  const [role, setRole] = useState<HelpRole | null>(initial)
   const [schoolName, setSchoolName] = useState(current.schoolName ?? '')
   const [level, setLevel] = useState<SchoolLevel>(current.schoolLevel ?? 'UNIV')
   const [busy, setBusy] = useState(false)
@@ -319,14 +323,13 @@ function ElderView({ token, footer }: { token: string; footer: ReactNode }) {
   const mine = useQuery({ queryKey: ['help', 'mine', token], queryFn: () => fetchMyHelpRequests(token) })
   const [writing, setWriting] = useState(false)
   const [sent, setSent] = useState(false)
-  const active = (mine.data ?? []).filter((r) => r.status === 'OPEN' || r.status === 'MATCHED')
 
   // 요청을 쓰는 동안엔 그것만 보여 줌 (한 화면에 할 일 하나)
-  if (writing || (mine.isSuccess && active.length === 0 && !sent)) {
+  if (writing || (mine.isSuccess && mine.data.length === 0 && !sent)) {
     return (
       <RequestForm
         token={token}
-        onCancel={active.length ? () => setWriting(false) : undefined}
+        onCancel={mine.data?.length ? () => setWriting(false) : undefined}
         onSent={() => {
           setWriting(false)
           setSent(true)
@@ -359,7 +362,7 @@ function ElderView({ token, footer }: { token: string; footer: ReactNode }) {
       ) : mine.data.length === 0 ? (
         <p className="note">아직 요청이 없어요.</p>
       ) : (
-        mine.data.map((r) => <ElderRequestCard key={r.id} r={r} token={token} onChanged={() => mine.refetch()} />)
+        mine.data.map((r) => <ElderRequestCard key={r.id} r={r} token={token} onChanged={() => (setSent(false), mine.refetch())} />)
       )}
       {footer}
     </>
@@ -370,6 +373,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   const [kind, setKind] = useState<HelpKind>('HOSPITAL')
   const [day, setDay] = useState(1)
   const [step, setStep] = useState(0)
+  const [editing, setEditing] = useState(false) // 확인 화면에서 '바꾸기'로 왔으면 고친 뒤 바로 확인 화면으로
   const [reached, setReached] = useState(0) // 가 본 가장 뒤 단계. 아직 고르지 않은 단계의 기본값은 고른 것처럼 보이지 않게
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [hour, setHour] = useState(10)
@@ -388,6 +392,13 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   meet.setDate(meet.getDate() + day)
   meet.setHours(hour, 0, 0, 0)
   const past = meet.getTime() < now
+  const contactOk = !contact || /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(contact) // 서버(HelpDtos)와 같은 규칙
+  // 가까운 학생에게 먼저 보이게 하는 대략 위치. 만날 곳을 고를 때 미리 물어서 보낼 때 기다리지 않게
+  const coordsRef = useRef<Promise<{ lat: number; lng: number } | null> | null>(null)
+  const choosePlace = (p: PlacePick) => {
+    setPick(p)
+    if (p.type !== 'hospital') coordsRef.current = currentCoords()
+  }
 
   const place =
     pick?.type === 'here'
@@ -411,7 +422,10 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
     setError(null)
     // 병원 앞이면 병원 좌표, 그 밖에는 지금 위치(가까운 학생에게 먼저 보이게). '지금 계신 곳'은 위치가 꼭 필요
     const coords =
-      pick?.type === 'hospital' && pick.lat !== null && pick.lng !== null ? { lat: pick.lat, lng: pick.lng } : await currentCoords()
+      pick?.type === 'hospital' && pick.lat !== null && pick.lng !== null ? { lat: pick.lat, lng: pick.lng }
+        : pick?.type === 'here'
+          ? await (coordsRef.current ?? currentCoords())
+          : await Promise.race([coordsRef.current, new Promise<null>((r) => setTimeout(r, 1_500, null))]) // 없어도 되므로 잠깐만 기다림
     if (pick?.type === 'here' && !coords) {
       setError("위치를 알 수 없어요. 휴대폰 위치를 켜거나, '어디서'를 바꿔 주세요.")
       setBusy(false)
@@ -445,17 +459,24 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
   const last = STEP_TITLES.length - 1
   const go = (n: number) => {
     setStep(n)
+    if (n === last) setEditing(false)
     setReached((r) => Math.max(r, n))
     titleRef.current?.focus({ preventScroll: true }) // 화면 읽기가 새 질문부터 읽게
     window.scrollTo(0, 0)
   }
+  /** 날짜를 바꾸면 시간도 이어서 고르고, 그 밖엔 고친 뒤 바로 확인 화면으로 */
+  const next = () => go(editing && step !== 1 ? last : step + 1)
+  const edit = (n: number) => {
+    setEditing(true)
+    go(n)
+  }
   /** 하나만 고르는 단계는 누르면 바로 다음으로 (누를 일 줄이기) */
   const pickAndNext = (fn: () => void) => {
     fn()
-    go(step + 1)
+    next()
   }
   const answered = step < reached
-  const back = () => (step === 0 ? onCancel?.() : go(step - 1))
+  const back = () => (editing && step !== last ? go(step === 2 ? 1 : last) : step === 0 ? onCancel?.() : go(step - 1))
   const todayHourPast = (h: number) => day === 0 && new Date(now).getHours() >= h
 
   return (
@@ -466,10 +487,10 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
         ))}
       </div>
       <div className="help-wiz-top">
-        {(step > 0 || onCancel) && (
+        {(step > 0 || editing || onCancel) && (
           <button className="help-back" onClick={back}>
             <Icon name="back" size={22} />
-            {step === 0 ? '닫기' : '이전'}
+            {step === 0 && !editing ? '닫기' : '이전'}
           </button>
         )}
         <span className="note">
@@ -528,8 +549,8 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
                 {(hs as number[]).map((h) => (
                   <button
                     key={h}
-                    className={`help-opt${answered && hour === h ? ' on' : ''}`}
-                    aria-pressed={answered && hour === h}
+                    className={`help-opt${answered && hour === h && !todayHourPast(h) ? ' on' : ''}`}
+                    aria-pressed={answered && hour === h && !todayHourPast(h)}
                     disabled={todayHourPast(h)}
                     onClick={() => pickAndNext(() => setHour(h))}
                   >
@@ -545,7 +566,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
 
       {step === 3 && (
         <div className="help-list">
-          <button className={`help-opt${pick?.type === 'here' ? ' on' : ''}`} onClick={() => pickAndNext(() => setPick({ type: 'here' }))}>
+          <button className={`help-opt${pick?.type === 'here' ? ' on' : ''}`} onClick={() => pickAndNext(() => choosePlace({ type: 'here' }))}>
             <span>
               <Icon name="pin" size={26} style={{ color: 'var(--pink)' }} /> 지금 계신 곳
             </span>
@@ -553,7 +574,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
           </button>
           <button
             className={`help-opt${pick?.type === 'center' ? ' on' : ''}`}
-            onClick={() => pickAndNext(() => setPick({ type: 'center' }))}
+            onClick={() => pickAndNext(() => choosePlace({ type: 'center' }))}
           >
             <span>
               <Icon name="doc" size={26} style={{ color: 'var(--teal)' }} /> 동네 주민센터 앞
@@ -564,7 +585,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
             <button
               key={h.id}
               className={`help-opt${pick?.type === 'hospital' && pick.name === h.name ? ' on' : ''}`}
-              onClick={() => pickAndNext(() => setPick({ type: 'hospital', name: h.name, lat: h.lat, lng: h.lng }))}
+              onClick={() => pickAndNext(() => choosePlace({ type: 'hospital', name: h.name, lat: h.lat, lng: h.lng }))}
             >
               <span>
                 <Icon name="star" size={26} style={{ color: 'var(--pink)' }} /> {h.name} 앞
@@ -578,7 +599,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
               <button
                 key={st}
                 className={`help-opt${pick?.type === 'station' && pick.name === st ? ' on' : ''}`}
-                onClick={() => pickAndNext(() => setPick({ type: 'station', name: st }))}
+                onClick={() => pickAndNext(() => choosePlace({ type: 'station', name: st }))}
               >
                 {st}
               </button>
@@ -587,7 +608,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
           <button
             className={`help-opt${pick?.type === 'custom' ? ' on' : ''}`}
             style={{ marginTop: 6 }}
-            onClick={() => setPick({ type: 'custom' })}
+            onClick={() => choosePlace({ type: 'custom' })}
           >
             <span>
               <Icon name="mic" size={26} style={{ color: 'var(--teal)' }} /> 다른 곳 (말하거나 쓰기)
@@ -606,7 +627,7 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
                   placeholder="예) 상계주공 5단지 정문"
                 />
               </div>
-              <button className="btn btn-pink" style={{ marginTop: 12 }} disabled={!customPlace.trim()} onClick={() => go(step + 1)}>
+              <button className="btn btn-pink" style={{ marginTop: 12 }} disabled={!customPlace.trim()} onClick={next}>
                 다음
               </button>
             </div>
@@ -633,16 +654,19 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
             ))}
           </div>
           <VoiceButton onText={(t) => setMemoExtra((x) => `${x} ${t}`.trim().slice(0, 150))} label="더 하실 말씀은 눌러서 말하기" big />
+          <label className="form-label" htmlFor="help-memo" style={{ marginTop: 14 }}>
+            더 하실 말씀 (안 적어도 돼요)
+          </label>
+          <div className="field area">
+            <textarea id="help-memo" value={memoExtra} maxLength={150} rows={3} onChange={(e) => setMemoExtra(e.target.value)} placeholder="예) 지팡이를 짚고 있어요" />
+          </div>
           {memoExtra && (
-            <div className="tip" style={{ marginTop: 8 }}>
-              <span style={{ flex: 1 }}>{memoExtra}</span>
-              <button className="admin-link" onClick={() => setMemoExtra('')}>
-                지우기
-              </button>
-            </div>
+            <button className="admin-link" onClick={() => setMemoExtra('')}>
+              모두 지우기
+            </button>
           )}
           <div className="help-next">
-            <button className="btn btn-pink" onClick={() => go(step + 1)}>
+            <button className="btn btn-pink" onClick={next}>
               다음
             </button>
           </div>
@@ -655,22 +679,22 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
             <div>
               <dt>무엇을</dt>
               <dd>{KINDS.find((k) => k.kind === kind)?.label}</dd>
-              <button onClick={() => go(0)}>바꾸기</button>
+              <button onClick={() => edit(0)}>바꾸기</button>
             </div>
             <div>
               <dt>언제</dt>
               <dd>{meetText(meet.toISOString())}</dd>
-              <button onClick={() => go(1)}>바꾸기</button>
+              <button onClick={() => edit(1)}>바꾸기</button>
             </div>
             <div>
               <dt>어디서</dt>
               <dd>{place}</dd>
-              <button onClick={() => go(3)}>바꾸기</button>
+              <button onClick={() => edit(3)}>바꾸기</button>
             </div>
             <div>
               <dt>부탁</dt>
               <dd>{memo || '없음'}</dd>
-              <button onClick={() => go(4)}>바꾸기</button>
+              <button onClick={() => edit(4)}>바꾸기</button>
             </div>
           </dl>
           {past && <p className="form-err">이미 지난 시간이에요. '언제'를 바꿔 주세요.</p>}
@@ -684,15 +708,17 @@ function RequestForm({ token, onSent, onCancel }: { token: string; onSent: () =>
                 value={contact}
                 maxLength={30}
                 inputMode="tel"
-                onChange={(e) => setContact(e.target.value)}
+                onChange={(e) => setContact(e.target.value.replace(/[^0-9-]/g, ''))}
+                aria-invalid={!contactOk}
                 placeholder="010-0000-0000"
               />
             </div>
+            {!contactOk && <p className="form-err">전화번호를 끝까지 넣어 주세요. 예: 010-1234-5678</p>}
             <p className="form-hint">연결된 학생과 운영자만 볼 수 있어요.</p>
           </details>
           {error && <div className="form-err" role="alert">{error}</div>}
           <div className="help-next">
-            <button className="btn btn-pink" disabled={busy || past || !place} onClick={send}>
+            <button className="btn btn-pink" disabled={busy || past || !place || !contactOk} onClick={send}>
               {busy ? '보내는 중…' : '도움 요청 보내기'}
             </button>
           </div>

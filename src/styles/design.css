@@ -169,7 +169,14 @@ button{cursor:pointer}
 .bottom-bar.plain{background:transparent;border-top:0}
 
 /* "Aa 글자 크게": 시안이 px 단위라 화면 전체를 확대합니다. */
-.large-text .frame{zoom:1.15}
+.large-text .frame{zoom:1.3}
+/* 크게 볼 때: 제목이 버튼에 가려 잘리지 않게 두 줄까지, 증상은 한 줄에 하나씩 */
+.large-text .ab-title{white-space:normal;text-align:left;line-height:1.2;flex:1 1 0;min-width:0;overflow:visible}
+.large-text .font-btn{padding:0 10px;font-size:14px;flex:none}
+.large-text .chips:not(.sm){grid-template-columns:1fr}
+.large-text .chips.sm .chip{padding:0 8px;font-size:15px;white-space:nowrap}
+/* 처음 이용 안내는 .frame 밖에 뜨므로 따로 */
+.large-text #root > .overlay{zoom:1.3}
 
 /* 좁은 화면·글자 크게·휴대폰 글자 크기 설정에서 낱말이 한 글자씩 꺾이지 않게 (12/7 회의: 아이폰 SE·16, 갤럭시 A55)
    - 한글은 낱말 단위로만 줄바꿈, 너무 긴 낱말만 어쩔 수 없이 자름
@@ -290,6 +297,10 @@ button.row:last-child{border-bottom:0}
 .doc-text p:last-child{margin-bottom:0}
 .doc-list{margin:10px 0 0;padding-left:24px;font-size:18px;line-height:1.6;font-weight:600;word-break:keep-all}
 .doc-list li+li{margin-top:8px}
+.doc-first-h{font-size:18px;font-weight:900;color:var(--pink-ink);margin:16px 0 8px}
+.doc-first{list-style:none;display:flex;flex-direction:column;gap:8px}
+.doc-first li{background:var(--blush);border-radius:14px;padding:12px 14px;font-size:20px;font-weight:800;line-height:1.5;word-break:keep-all}
+.doc-rest-h{font-size:17px;font-weight:900;color:var(--ink-2);margin:18px 0 0}
 .doc-row{align-items:center}
 .doc-row b{font-size:19px}
 .doc-src{font-size:15px;color:var(--ink-2);margin-top:2px;word-break:keep-all}

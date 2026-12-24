@@ -7,6 +7,7 @@ import Icon from '../components/Icon'
 import { Modal, SoonSheet } from '../components/Overlay'
 import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../components/Screen'
 import { SYMPTOM_GUIDES } from '../lib/symptomGuide'
+import { searchDept, searchSymptoms } from '../lib/symptomSearch'
 
 /** 03 증상 선택(많이 찾는 증상 + 부위 칸) · 04 부위별 증상(?area=) · 이름으로 찾기(?find=1) · 05 확인 경고 */
 export default function SymptomPage() {
@@ -24,8 +25,7 @@ export default function SymptomPage() {
   const finding = params.get('find') === '1'
 
   const open = (next: Record<string, string>) => {
-    setPicked(null)
-    setSearch('')
+    setSearch('') // 고른 증상은 남겨 둠. 아래 버튼에 계속 보임
     setParams(next)
   }
 
@@ -65,7 +65,10 @@ export default function SymptomPage() {
   const inArea = area ? (data?.filter((s) => s.category === area.name) ?? []) : []
   const areaDept = inArea.find((s) => s.deptName)?.deptName
   const q = search.trim()
-  const found = q ? (data?.filter((s) => s.name.includes(q)) ?? []) : []
+  const found = q ? searchSymptoms(data ?? [], q) : []
+  const deptHit = q ? searchDept(q) : undefined
+  /** 고른 증상이 지금 보이는 목록에 있을 때만 그 아래에 안내를 붙임 */
+  const guideFor = (list: Symptom[]) => picked && list.includes(picked) && <GuideCard symptom={picked} />
   // 서버에 증상이 있는 부위만 칸으로 보여 줌(예전 서버에서도 빈 칸이 안 생기게)
   const areas = SYMPTOM_AREAS.filter((a) => data?.some((s) => s.category === a.name))
 
@@ -91,7 +94,7 @@ export default function SymptomPage() {
               {areaDept ? `${areaDept}로 안내해요. ` : ''}하나를 골라 주세요.
             </p>
             <div className="chips one">{inArea.map(chip)}</div>
-            {picked && <GuideCard symptom={picked} />}
+            {guideFor(inArea)}
           </>
         )}
         {data && !area && finding && (
@@ -99,11 +102,17 @@ export default function SymptomPage() {
             {backPill}
             <label className="field" style={{ marginTop: 14 }}>
               <Icon name="search" size={22} style={{ color: 'var(--teal)' }} />
-              <input autoFocus aria-label="증상 이름" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="증상 이름 (예: 소변, 잇몸)" />
+              <input autoFocus aria-label="증상 이름" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="증상 이름 (예: 감기, 두통)" />
             </label>
             {q && <div className="chips one" style={{ marginTop: 14 }}>{found.map(chip)}</div>}
-            {q && found.length === 0 && <p className="state">찾는 증상이 없어요. 아픈 곳을 눌러 골라 주세요.</p>}
-            {picked && <GuideCard symptom={picked} />}
+            {deptHit && (
+              <Link to={`/hospitals?dept=${deptHit.dept}`} className="btn btn-line" style={{ marginTop: 14 }}>
+                {deptHit.name} · {deptHit.deptName} 병원 찾기
+                <Icon name="next" size={22} />
+              </Link>
+            )}
+            {q && found.length === 0 && !deptHit && <p className="state">찾는 증상이 없어요. 아픈 곳을 눌러 골라 주세요.</p>}
+            {guideFor(found)}
           </>
         )}
         {data && !area && !finding && (
@@ -113,7 +122,7 @@ export default function SymptomPage() {
             </h2>
             <div className="cat">어르신이 많이 찾는 증상</div>
             <div className="chips">{featured.map(chip)}</div>
-            {picked && <GuideCard symptom={picked} />}
+            {guideFor(featured)}
             <div className="cat" style={{ marginTop: 18 }}>
               아픈 곳을 눌러 보세요
             </div>

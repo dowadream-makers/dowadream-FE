@@ -58,7 +58,7 @@ function goBack(navigate: ReturnType<typeof useNavigate>) {
   else navigate('/', { replace: true })
 }
 
-/** "Aa 글자 크게" 버튼. 켜면 화면 전체를 1.15배로 */
+/** "Aa 글자 크게" 버튼. 켜면 화면 전체를 1.3배로 */
 export function FontButton() {
   const [large, setLarge] = useStored(KEYS.largeText)
   return (

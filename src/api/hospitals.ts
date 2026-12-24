@@ -32,10 +32,10 @@ export function useHospitals(filter: HospitalFilter, coords: Coords, enabled = t
   })
 }
 
-export function useHospital(id: string, coords: Coords, refetchMs = REFRESH_MS, enabled = true) {
+export function useHospital(id: string, coords: Coords, refetchMs = REFRESH_MS, enabled = true, dept?: string) {
   return useQuery({
-    queryKey: ['hospital', id, coords.lat, coords.lng],
-    queryFn: () => getJson<Hospital>(`/api/hospitals/${id}`, { lat: coords.lat, lng: coords.lng }),
+    queryKey: ['hospital', id, dept, coords.lat, coords.lng],
+    queryFn: () => getJson<Hospital>(`/api/hospitals/${id}`, { dept, lat: coords.lat, lng: coords.lng }),
     refetchInterval: refetchMs,
     enabled,
   })
