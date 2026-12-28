@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
-  adminLogin,
   createDevice,
   deleteDevice,
   fetchAdminHospitals,
-  fetchAdminMe,
   fetchHospitalPage,
   renameDevice,
   renewDeviceKey,
@@ -19,14 +17,15 @@ import {
   type ConsultBasis,
   type HospitalPageData,
 } from '../api/admin'
-import { ApiError, BASE_URL, errorMessage } from '../api/client'
-import FormField from '../components/FormField'
+import { BASE_URL, errorMessage } from '../api/client'
 import Icon from '../components/Icon'
 import { ErrorState, LoadingState } from '../components/Screen'
 import { computeFromRows, fromDaily, guessColumns, type ColumnMap } from '../lib/consultCalc'
 import { timeAgo } from '../lib/format'
 import { KEYS, useStored } from '../lib/storage'
 import { useAction } from '../lib/useAction'
+import AdminLogin from './admin/AdminLogin'
+import { reporting, useAdminSession, type OnError, type TabProps } from './admin/adminSession'
 
 /**
  * 병원 전용 관리 페이지 (/hospital, 12/18).
@@ -35,7 +34,20 @@ import { useAction } from '../lib/useAction'
  */
 export default function HospitalPage() {
   const [token, setToken] = useStored(KEYS.adminToken)
-  if (!token) return <HospitalLogin onLogin={setToken} />
+  if (!token)
+    return (
+      <AdminLogin
+        badge="병원"
+        note={
+          <>
+            병원 계정으로 로그인해요.
+            <br />
+            계정은 도와드림 팀에서 만들어 드려요.
+          </>
+        }
+        onLogin={setToken}
+      />
+    )
   return <HospitalHome token={token} logout={() => setToken(null)} />
 }
 
@@ -44,28 +56,24 @@ const SOURCE_NAMES = {
   SENSOR: '장치가 센 인원',
   HOSPITAL: '병원 안내',
 } as const
+
 const HOLDS = [
   [30, '30분'],
   [60, '1시간'],
   [120, '2시간'],
 ] as const
+
 const clockText = (iso: string) =>
   new Date(iso).toLocaleTimeString('ko-KR', {
     hour: 'numeric',
     minute: '2-digit',
   })
+
 const dateText = (iso: string) => `${new Date(iso).getMonth() + 1}월 ${new Date(iso).getDate()}일`
 
 function HospitalHome({ token, logout }: { token: string; logout: () => void }) {
   const [params, setParams] = useSearchParams()
-  const onError = (e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) logout()
-  }
-  const me = useQuery({
-    queryKey: ['admin', 'me', token],
-    queryFn: () => fetchAdminMe(token).catch((e) => (onError(e), Promise.reject(e))),
-  })
-  const isSuper = me.data ? me.data.hospitalId === null : false
+  const { me, onError, isSuper } = useAdminSession(token, logout)
   const picked = Number(params.get('id')) || null
   const hospitalId = me.data?.hospitalId ?? picked
 
@@ -107,53 +115,12 @@ function HospitalHome({ token, logout }: { token: string; logout: () => void }) 
   )
 }
 
-function HospitalLogin({ onLogin }: { onLogin: (token: string) => void }) {
-  const [loginId, setLoginId] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      onLogin((await adminLogin(loginId, password)).token)
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="admin admin-login">
-      <form className="card" onSubmit={submit}>
-        <div className="brand" style={{ justifyContent: 'center' }}>
-          <Icon name="logo" size={34} height={31} />
-          도와드림 <span className="pill pill-blush">병원</span>
-        </div>
-        <p className="muted" style={{ textAlign: 'center', margin: '8px 0 4px', fontWeight: 600 }}>
-          병원 계정으로 로그인해요.
-          <br />
-          계정은 도와드림 팀에서 만들어 드려요.
-        </p>
-        <FormField label="아이디" value={loginId} onChange={setLoginId} autoComplete="username" />
-        <FormField label="비밀번호" type="password" value={password} onChange={setPassword} autoComplete="current-password" error={error} />
-        <button className="btn btn-pink" style={{ marginTop: 20 }} disabled={busy || !loginId || !password}>
-          {busy ? '확인 중…' : '로그인'}
-        </button>
-      </form>
-    </div>
-  )
-}
-
 /** 전체 관리자만: 볼 병원 고르기 */
-function HospitalPicker({ token, onError, onPick }: { token: string; onError: (e: unknown) => void; onPick: (id: number) => void }) {
+function HospitalPicker({ token, onError, onPick }: TabProps & { onPick: (id: number) => void }) {
   const [q, setQ] = useState('')
   const query = useQuery({
     queryKey: ['admin', 'hospitals', token],
-    queryFn: () => fetchAdminHospitals(token, '').catch((e) => (onError(e), Promise.reject(e))),
+    queryFn: () => reporting(fetchAdminHospitals(token, ''), onError),
   })
   const rows = (query.data ?? []).filter((h) => q.trim() && h.name.includes(q.trim())).slice(0, 20)
   return (
@@ -178,10 +145,10 @@ function HospitalPicker({ token, onError, onPick }: { token: string; onError: (e
   )
 }
 
-function HospitalBody({ token, id, onError }: { token: string; id: number; onError: (e: unknown) => void }) {
+function HospitalBody({ token, id, onError }: TabProps & { id: number }) {
   const query = useQuery({
     queryKey: ['admin', 'hospital-page', token, id],
-    queryFn: () => fetchHospitalPage(token, id).catch((e) => (onError(e), Promise.reject(e))),
+    queryFn: () => reporting(fetchHospitalPage(token, id), onError),
     refetchInterval: 30_000, // 장치 값은 3분, 직원 입력은 30분 뒤 사라지므로 자주 새로
   })
   if (query.isPending) return <LoadingState />
@@ -209,7 +176,7 @@ function HospitalBody({ token, id, onError }: { token: string; id: number; onErr
 type CardProps = {
   token: string
   data: HospitalPageData
-  onError: (e: unknown) => void
+  onError: OnError
   reload: () => void
 }
 
@@ -482,7 +449,7 @@ function DeviceRow({
   d: AdminDevice
   token: string
   isSuper: boolean
-  onError: (e: unknown) => void
+  onError: OnError
   onChanged: () => void
   onKey: (key: string) => void
 }) {
