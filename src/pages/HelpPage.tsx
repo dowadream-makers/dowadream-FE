@@ -33,6 +33,7 @@ import { AppBar, ErrorState, FontButton, LoadingState, Screen } from '../compone
 import { formatDistance, mobileOS, naverRouteUrl, naverWebRouteUrl } from '../lib/format'
 import { DEFAULT_COORDS, useLocation } from '../lib/location'
 import { useFavorites, useLogin } from '../lib/storage'
+import { useAction } from '../lib/useAction'
 
 const KINDS: { kind: HelpKind; icon: string; label: string }[] = [
   { kind: 'HOSPITAL', icon: 'hosp', label: '병원 동행' },
@@ -187,21 +188,14 @@ function RoleChoose({
   const [role, setRole] = useState<HelpRole | null>(initial)
   const [schoolName, setSchoolName] = useState(current.schoolName ?? '')
   const [level, setLevel] = useState<SchoolLevel>(current.schoolLevel ?? 'UNIV')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, run } = useAction()
 
-  const save = async () => {
+  const save = () => {
     if (!role) return
-    setBusy(true)
-    setError(null)
-    try {
-      await saveHelpProfile(token, role === 'STUDENT' ? { role, schoolName: schoolName.trim(), schoolLevel: level } : { role })
-      onDone()
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
+    void run(
+      () => saveHelpProfile(token, role === 'STUDENT' ? { role, schoolName: schoolName.trim(), schoolLevel: level } : { role }),
+      onDone,
+    )
   }
 
   return (
@@ -873,21 +867,11 @@ function ReportButton({ r, token }: { r: HelpRequest; token: string }) {
 }
 
 function ElderRequestCard({ r, token, onChanged }: { r: HelpRequest; token: string; onChanged: () => void }) {
-  const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const cancel = async () => {
+  const { busy, error, run } = useAction()
+  const cancel = () => {
     setAsking(false)
-    setBusy(true)
-    setError(null)
-    try {
-      await cancelHelpRequest(token, r.id)
-      onChanged()
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
+    void run(() => cancelHelpRequest(token, r.id), onChanged)
   }
   return (
     <div className={`card help-card${r.status === 'CANCELED' ? ' canceled' : ''}`}>

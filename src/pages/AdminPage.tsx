@@ -21,6 +21,7 @@ import { timeAgo } from '../lib/format'
 import AdminAccountsTab from './AdminAccountsTab'
 import { AdminDocsTab, AdminHelpTab } from './AdminHelpTab'
 import { KEYS, useStored } from '../lib/storage'
+import { useAction } from '../lib/useAction'
 
 const PROVIDER_NAMES = { LOCAL: '아이디', KAKAO: '카카오', NAVER: '네이버', GOOGLE: '구글' } as const
 const SOURCE_NAMES = { ADMIN: '직원 입력', SENSOR: '장치', HOSPITAL: '병원 안내' } as const
@@ -211,23 +212,9 @@ function HospitalsTab({ token, onError }: TabProps) {
 function HospitalRow({ h, token, onError, onSaved }: TabProps & { h: AdminHospital; onSaved: () => void }) {
   const [people, setPeople] = useState('')
   const [minutes, setMinutes] = useState(String(h.avgConsultMin))
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      setPeople('')
-      onSaved()
-    } catch (e) {
-      onError(e)
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const act = useAction(onError)
+  const run = (action: () => Promise<unknown>) => act.run(action, () => (setPeople(''), onSaved()))
+  const { busy, error } = act
 
   const w = h.waiting
   return (
@@ -379,23 +366,9 @@ function MembersTab({ token, onError }: TabProps) {
 function MemberRow({ m, token, onError, onSaved }: TabProps & { m: AdminMember; onSaved: () => void }) {
   const [editing, setEditing] = useState(false)
   const [nickname, setNickname] = useState(m.nickname)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      setEditing(false)
-      onSaved()
-    } catch (e) {
-      onError(e)
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const act = useAction(onError)
+  const run = (action: () => Promise<unknown>) => act.run(action, () => (setEditing(false), onSaved()))
+  const { busy, error } = act
 
   const withdraw = () => {
     if (window.confirm(`${m.nickname} 회원을 탈퇴 처리할까요? 되돌릴 수 없어요.`)) run(() => withdrawMember(token, m.id))

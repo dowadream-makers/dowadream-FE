@@ -26,6 +26,7 @@ import { ErrorState, LoadingState } from '../components/Screen'
 import { computeFromRows, fromDaily, guessColumns, type ColumnMap } from '../lib/consultCalc'
 import { timeAgo } from '../lib/format'
 import { KEYS, useStored } from '../lib/storage'
+import { useAction } from '../lib/useAction'
 
 /**
  * 병원 전용 관리 페이지 (/hospital, 12/18).
@@ -54,25 +55,6 @@ const clockText = (iso: string) =>
     minute: '2-digit',
   })
 const dateText = (iso: string) => `${new Date(iso).getMonth() + 1}월 ${new Date(iso).getDate()}일`
-
-function useAction(onError: (e: unknown) => void) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const run = async (action: () => Promise<unknown>, after?: () => void) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      after?.()
-    } catch (e) {
-      onError(e)
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, run, setError }
-}
 
 function HospitalHome({ token, logout }: { token: string; logout: () => void }) {
   const [params, setParams] = useSearchParams()

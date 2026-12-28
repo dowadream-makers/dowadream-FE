@@ -20,6 +20,7 @@ import {
   type HelpStatus,
   type HelpStudent,
 } from '../api/help'
+import { useAction } from '../lib/useAction'
 
 type Props = { token: string; onError: (e: unknown) => void }
 
@@ -163,30 +164,10 @@ export function AdminHelpTab({ token, onError }: Props) {
   )
 }
 
-/** 버튼 하나를 누르는 동안의 상태와 오류 */
-function useAction(onError: (e: unknown) => void, onSaved: () => void) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      onSaved()
-    } catch (e) {
-      onError(e)
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, run }
-}
-
 const HELPER_STATUS_NAMES = { PENDING: '승인 기다림', APPROVED: '승인됨', BLOCKED: '막음' }
 
 function HelperActions({ s, token, onError, onSaved }: Props & { s: HelpStudent; onSaved: () => void }) {
-  const { busy, error, run } = useAction(onError, onSaved)
+  const { busy, error, run } = useAction(onError)
   return (
     <>
       <b>{HELPER_STATUS_NAMES[s.helperStatus]}</b>
@@ -195,7 +176,7 @@ function HelperActions({ s, token, onError, onSaved }: Props & { s: HelpStudent;
           <button
             className="admin-btn"
             disabled={busy}
-            onClick={() => window.confirm(`${s.nickname} 학생의 신분을 확인했나요? 승인하면 어르신 요청을 보고 수락할 수 있어요.`) && run(() => adminSetHelper(token, s.id, 'approve'))}
+            onClick={() => window.confirm(`${s.nickname} 학생의 신분을 확인했나요? 승인하면 어르신 요청을 보고 수락할 수 있어요.`) && run(() => adminSetHelper(token, s.id, 'approve'), onSaved)}
           >
             승인
           </button>
@@ -204,7 +185,7 @@ function HelperActions({ s, token, onError, onSaved }: Props & { s: HelpStudent;
           <button
             className="admin-link admin-danger"
             disabled={busy}
-            onClick={() => window.confirm(`${s.nickname} 학생을 막을까요? 약속한 도움은 다른 학생을 기다리게 돼요.`) && run(() => adminSetHelper(token, s.id, 'block'))}
+            onClick={() => window.confirm(`${s.nickname} 학생을 막을까요? 약속한 도움은 다른 학생을 기다리게 돼요.`) && run(() => adminSetHelper(token, s.id, 'block'), onSaved)}
           >
             막기
           </button>
@@ -216,7 +197,7 @@ function HelperActions({ s, token, onError, onSaved }: Props & { s: HelpStudent;
 }
 
 function ReportRow({ p, token, onError, onSaved }: Props & { p: HelpReport; onSaved: () => void }) {
-  const { busy, error, run } = useAction(onError, onSaved)
+  const { busy, error, run } = useAction(onError)
   const r = p.request
   return (
     <tr className={p.handledAt ? 'admin-dim' : undefined}>
@@ -235,7 +216,7 @@ function ReportRow({ p, token, onError, onSaved }: Props & { p: HelpReport; onSa
         {p.handledAt ? (
           '확인함'
         ) : (
-          <button className="admin-btn" disabled={busy} onClick={() => run(() => adminHandleReport(token, p.id))}>
+          <button className="admin-btn" disabled={busy} onClick={() => run(() => adminHandleReport(token, p.id), onSaved)}>
             확인함으로 바꾸기
           </button>
         )}
@@ -248,7 +229,7 @@ function ReportRow({ p, token, onError, onSaved }: Props & { p: HelpReport; onSa
 function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequest; students: HelpStudent[]; onSaved: () => void }) {
   const [helperId, setHelperId] = useState('')
   const [hours, setHours] = useState('2')
-  const { busy, error, run } = useAction(onError, onSaved)
+  const { busy, error, run } = useAction(onError)
   const open = r.status === 'OPEN' || r.status === 'MATCHED'
 
   return (
@@ -287,7 +268,7 @@ function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequ
             <button
               className="admin-btn"
               disabled={busy || !helperId}
-              onClick={() => run(() => adminAssignHelp(token, r.id, Number(helperId)))}
+              onClick={() => run(() => adminAssignHelp(token, r.id, Number(helperId)), onSaved)}
             >
               연결
             </button>
@@ -309,7 +290,7 @@ function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequ
               onChange={(e) => setHours(e.target.value)}
             />
             시간
-            <button className="admin-btn" disabled={busy || !hours} onClick={() => run(() => adminConfirmHelp(token, r.id, Number(hours)))}>
+            <button className="admin-btn" disabled={busy || !hours} onClick={() => run(() => adminConfirmHelp(token, r.id, Number(hours)), onSaved)}>
               활동 확인
             </button>
           </div>
@@ -318,7 +299,7 @@ function HelpRow({ r, students, token, onError, onSaved }: Props & { r: HelpRequ
           <button
             className="admin-link admin-danger"
             disabled={busy}
-            onClick={() => window.confirm('이 요청을 취소할까요?') && run(() => adminCancelHelp(token, r.id))}
+            onClick={() => window.confirm('이 요청을 취소할까요?') && run(() => adminCancelHelp(token, r.id), onSaved)}
           >
             요청 취소
           </button>
