@@ -1,4 +1,4 @@
-import { request } from './admin'
+import { request } from './client'
 
 // 생활 도움 ↔ 학생 봉사 연결 (백엔드 docs/help.md). 회원 토큰이 필요하다
 

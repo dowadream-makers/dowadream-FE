@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ApiError, BASE_URL, getJson } from './client'
-import type { ApiErrorBody } from './types'
+import { ApiError, getJson, request, send, toApiError } from './client'
 
 export type DocumentExplain = {
   summary: string
@@ -38,6 +37,8 @@ export type DrugCheck = {
   suggestions: string[]
 }
 
+const EXPLAIN_FAILED = 'AI가 풀어 쓰지 못했어요.'
+
 /** 서버에 로컬 AI가 켜져 있을 때만 'AI로 더 쉽게' 버튼을 보여 줌 */
 export function useDocumentAi() {
   return useQuery({
@@ -50,12 +51,12 @@ export function useDocumentAi() {
 
 /** 읽은 글자를 보내 풀어 쓰기. 서버는 저장하지 않음. 로그인한 회원만 */
 export function explainDocument(text: string, token: string): Promise<DocumentExplain> {
-  return post('/api/documents/explain', { text }, token)
+  return request('POST', '/api/documents/explain', token, { text }, EXPLAIN_FAILED)
 }
 
 /** 사진을 보내 AI가 직접 읽고 풀어 쓰기. 서버는 사진을 저장하지 않고 메모리에서만 쓰고 버림 */
 export function explainDocumentImage(imageBase64: string, token: string): Promise<DocumentExplain> {
-  return post('/api/documents/explain-image', { image: imageBase64 }, token)
+  return request('POST', '/api/documents/explain-image', token, { image: imageBase64 }, EXPLAIN_FAILED)
 }
 
 /**
@@ -68,21 +69,9 @@ export async function explainDocumentImageStream(
   token: string,
   onProgress: (readText: string, summarizing: boolean, summary: string) => void,
 ): Promise<DocumentExplain> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}/api/documents/explain-image/stream`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ image: imageBase64 }),
-    })
-  } catch {
-    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
-  }
+  const res = await send('POST', '/api/documents/explain-image/stream', token, { image: imageBase64 })
   if (res.status === 404 || res.status === 405) return explainDocumentImage(imageBase64, token)
-  if (!res.ok || !res.body) {
-    const body = (await res.json().catch(() => null)) as ApiErrorBody | null
-    throw new ApiError(res.status, body?.code ?? 'UNKNOWN', body?.message?.replace(/^\w+: /, '') ?? 'AI가 풀어 쓰지 못했어요.')
-  }
+  if (!res.ok || !res.body) throw await toApiError(res, EXPLAIN_FAILED)
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buf = ''
   let answer = ''
@@ -116,22 +105,4 @@ function partialField(answer: string, key: 'text' | 'summary'): string {
   } catch {
     return m[1].replace(/\\n/g, '\n')
   }
-}
-
-async function post(path: string, body: unknown, token: string): Promise<DocumentExplain> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
-  }
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as ApiErrorBody | null
-    throw new ApiError(res.status, body?.code ?? 'UNKNOWN', body?.message?.replace(/^\w+: /, '') ?? 'AI가 풀어 쓰지 못했어요.')
-  }
-  return res.json() as Promise<DocumentExplain>
 }
