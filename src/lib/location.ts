@@ -43,3 +43,15 @@ export function useLocation(): Coords & { status: LocationStatus; retry: () => v
 
 // 소수 4자리(약 10m)로 줄여 같은 위치에서 다시 요청하지 않게 함
 const round = (n: number) => Math.round(n * 10_000) / 10_000
+
+/** 요청 보낼 때 한 번만 위치를 물음. 거절하거나 늦으면 좌표 없이 보냄 */
+export function currentCoords(): Promise<Coords | null> {
+  if (!('geolocation' in navigator)) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: Math.round(p.coords.latitude * 1000) / 1000, lng: Math.round(p.coords.longitude * 1000) / 1000 }),
+      () => resolve(null),
+      { maximumAge: 300_000, timeout: 8_000 },
+    )
+  })
+}
