@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
-import { errorMessage } from '../api/client'
-import { CREDIT_NAMES, fetchHelpProfile, fetchMyActivities, meetText, SCHOOL_LEVELS } from '../api/help'
-import Icon from '../components/Icon'
-import { AppBar, ErrorState, LoadingState, Screen } from '../components/Screen'
-import { useLogin } from '../lib/storage'
+import { errorMessage } from '../../api/client'
+import { CREDIT_NAMES, fetchHelpProfile, fetchMyActivities, meetText, SCHOOL_LEVELS } from '../../api/help'
+import Icon from '../../components/Icon'
+import { AppBar, ErrorState, LoadingState, Screen } from '../../components/Screen'
+import { useLogin } from '../../lib/storage'
 
 /**
  * 학생 봉사 활동 확인서 (12/7 회의: 학교에 좋은 레퍼런스로 → 중·고 봉사점수, 대학 비교과).

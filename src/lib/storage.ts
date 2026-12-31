@@ -47,9 +47,23 @@ export function useStored(key: string): [string | null, (value: string | null) =
   return [value, set]
 }
 
+/** 저장된 목록 읽기. 값이 깨졌거나 종류가 다르면 화면을 멈추지 않고 그 값만 버린다 */
+export function parseList<T>(raw: string | null, isItem: (v: unknown) => v is T): T[] {
+  if (!raw) return []
+  try {
+    const value: unknown = JSON.parse(raw)
+    return Array.isArray(value) ? value.filter(isItem) : []
+  } catch {
+    return []
+  }
+}
+
+const isNumber = (v: unknown): v is number => typeof v === 'number'
+const isString = (v: unknown): v is string => typeof v === 'string'
+
 export function useFavorites() {
   const [raw, set] = useStored(KEYS.favorites)
-  const ids: number[] = raw ? (JSON.parse(raw) as number[]) : []
+  const ids = parseList(raw, isNumber)
   const toggle = (id: number) => set(JSON.stringify(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   return { ids, has: (id: number) => ids.includes(id), toggle }
 }
@@ -58,7 +72,7 @@ const RECENT_MAX = 3
 
 export function useRecentSymptoms() {
   const [raw, set] = useStored(KEYS.recentSymptoms)
-  const names: string[] = raw ? (JSON.parse(raw) as string[]) : []
+  const names = parseList(raw, isString)
   const add = (name: string) => set(JSON.stringify([name, ...names.filter((n) => n !== name)].slice(0, RECENT_MAX)))
   return { names, add, clear: () => set(null) }
 }

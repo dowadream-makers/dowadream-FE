@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { resetPassword, sendResetCode } from '../api/auth'
-import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { AppBar, FontButton, Screen } from '../components/Screen'
+import { useAction } from '../lib/useAction'
 
 /** 비밀번호 찾기: 아이디·가입 이메일 → 메일로 받은 인증번호 + 새 비밀번호 → 완료 */
 export default function FindPasswordPage() {
@@ -16,21 +16,11 @@ export default function FindPasswordPage() {
   const [password2, setPassword2] = useState('')
   const [sent, setSent] = useState(false)
   const [done, setDone] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const run = async (job: () => Promise<void>) => {
-    setBusy(true)
-    setError(null)
+  const { busy, error, setError, run: runAction } = useAction()
+  const run = (job: () => Promise<void>) => {
     setNotice(null)
-    try {
-      await job()
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
+    return runAction(job)
   }
 
   const sendCode = (e: FormEvent) => {

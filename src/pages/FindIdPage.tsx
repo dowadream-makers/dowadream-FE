@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { findId, sendFindIdCode } from '../api/auth'
-import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { AppBar, FontButton, Screen } from '../components/Screen'
+import { useAction } from '../lib/useAction'
 
 /** 아이디 찾기: 가입 이메일 → 메일로 받은 인증번호 → 아이디 보여 주기 */
 export default function FindIdPage() {
@@ -12,21 +12,11 @@ export default function FindIdPage() {
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [found, setFound] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const run = async (job: () => Promise<void>) => {
-    setBusy(true)
-    setError(null)
+  const { busy, error, setError, run: runAction } = useAction()
+  const run = (job: () => Promise<void>) => {
     setNotice(null)
-    try {
-      await job()
-    } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
+    return runAction(job)
   }
 
   const sendCode = (e?: FormEvent) => {

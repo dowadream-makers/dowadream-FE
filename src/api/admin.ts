@@ -1,5 +1,5 @@
-import { ApiError, BASE_URL } from './client'
-import type { ApiErrorBody, Waiting } from './types'
+import { request } from './client'
+import type { Waiting } from './types'
 
 // 관리자 페이지(/admin) API. 운영자 토큰(12시간)은 회원 토큰과 따로 쓴다 (백엔드 docs/admin.md)
 
@@ -26,28 +26,6 @@ export type AdminHospital = {
   sensorWaiting: number | null
   sensorUpdatedAt: string | null
   waiting: Waiting | null
-}
-
-/** 토큰을 붙여 JSON을 주고받기 (운영자·회원 토큰 모두). 생활 도움 API도 씀 */
-export async function request<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}${path}`, {
-      method,
-      headers: {
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    })
-  } catch {
-    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
-  }
-  if (!res.ok) {
-    const err = (await res.json().catch(() => null)) as ApiErrorBody | null
-    throw new ApiError(res.status, err?.code ?? 'UNKNOWN', err?.message?.replace(/^\w+: /, '') ?? '요청을 처리하지 못했어요.')
-  }
-  return (res.status === 204 ? undefined : await res.json()) as T
 }
 
 export const adminLogin = (loginId: string, password: string) =>

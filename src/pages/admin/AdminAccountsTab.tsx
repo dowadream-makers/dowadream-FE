@@ -7,17 +7,16 @@ import {
   fetchAdminAccounts,
   fetchAdminHospitals,
   type AdminAccount,
-} from '../api/admin'
-import { errorMessage } from '../api/client'
-import { ErrorState, LoadingState } from '../components/Screen'
-
-type Props = { token: string; onError: (e: unknown) => void }
+} from '../../api/admin'
+import { errorMessage } from '../../api/client'
+import { ErrorState, LoadingState } from '../../components/Screen'
+import { reporting, type TabProps } from './adminSession'
 
 /** 병원별 운영자 계정 (12/7 회의). 전체 관리자만 보임. 병원 계정은 자기 병원 대기 인원·평균 진료시간만 바꿀 수 있다 */
-export default function AdminAccountsTab({ token, onError }: Props) {
+export default function AdminAccountsTab({ token, onError }: TabProps) {
   const accounts = useQuery({
     queryKey: ['admin', 'accounts', token],
-    queryFn: () => fetchAdminAccounts(token).catch((e) => (onError(e), Promise.reject(e))),
+    queryFn: () => reporting(fetchAdminAccounts(token), onError),
   })
 
   return (
@@ -53,7 +52,7 @@ export default function AdminAccountsTab({ token, onError }: Props) {
   )
 }
 
-function NewAccount({ token, onError, onSaved }: Props & { onSaved: () => void }) {
+function NewAccount({ token, onError, onSaved }: TabProps & { onSaved: () => void }) {
   const [q, setQ] = useState('')
   const [hospitalId, setHospitalId] = useState<number | null>(null)
   const [loginId, setLoginId] = useState('')
@@ -139,7 +138,7 @@ function NewAccount({ token, onError, onSaved }: Props & { onSaved: () => void }
   )
 }
 
-function AccountRow({ a, token, onError, onSaved }: Props & { a: AdminAccount; onSaved: () => void }) {
+function AccountRow({ a, token, onError, onSaved }: TabProps & { a: AdminAccount; onSaved: () => void }) {
   const [password, setPassword] = useState('')
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)

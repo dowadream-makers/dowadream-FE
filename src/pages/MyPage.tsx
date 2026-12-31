@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { updateNickname, withdraw } from '../api/auth'
-import { errorMessage } from '../api/client'
 import FormField from '../components/FormField'
 import Icon from '../components/Icon'
 import { ConfirmModal, SoonPill, SoonSheet } from '../components/Overlay'
@@ -9,6 +8,7 @@ import RegionSheet from '../components/RegionSheet'
 import { AppBar, FontButton, Screen } from '../components/Screen'
 import TabBar from '../components/TabBar'
 import { KEYS, useLogin, useRegion, useStored } from '../lib/storage'
+import { useAction } from '../lib/useAction'
 
 const PROVIDER_NAMES = { local: '아이디', kakao: '카카오', naver: '네이버', google: '구글' } as const
 
@@ -17,22 +17,15 @@ export default function MyPage() {
   const { loggedIn, info, login, logout } = useLogin()
   const [editing, setEditing] = useState(false)
   const [nickname, setNickname] = useState('')
-  const [nickError, setNickError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const rename = useAction()
 
-  const saveNickname = async () => {
+  const saveNickname = () => {
     if (!info) return
-    setSaving(true)
-    setNickError(null)
-    try {
+    void rename.run(async () => {
       const me = await updateNickname(info.token, nickname.trim())
       login({ ...info, nickname: me.nickname })
       setEditing(false)
-    } catch (e) {
-      setNickError(errorMessage(e))
-    } finally {
-      setSaving(false)
-    }
+    })
   }
   const navigate = useNavigate()
   const [region] = useRegion()
@@ -40,24 +33,19 @@ export default function MyPage() {
   const [open, setOpen] = useState<'visited' | 'logout' | 'withdraw' | null>(null)
   const [, setFavorites] = useStored(KEYS.favorites)
   const [, setRecentSymptoms] = useStored(KEYS.recentSymptoms)
-  const [leaving, setLeaving] = useState(false)
-  const [leaveError, setLeaveError] = useState<string | null>(null)
+  const leaving = useAction()
 
-  const leave = async () => {
+  const leave = () => {
     if (!info) return
     setOpen(null)
-    setLeaving(true)
-    setLeaveError(null)
-    try {
-      await withdraw(info.token)
-      setFavorites(null)
-      setRecentSymptoms(null)
-      logout()
-    } catch (e) {
-      setLeaveError(errorMessage(e))
-    } finally {
-      setLeaving(false)
-    }
+    void leaving.run(
+      () => withdraw(info.token),
+      () => {
+        setFavorites(null)
+        setRecentSymptoms(null)
+        logout()
+      },
+    )
   }
 
   const rows = [
@@ -87,7 +75,7 @@ export default function MyPage() {
                   className="field-btn"
                   onClick={() => {
                     setNickname(info?.nickname ?? '')
-                    setNickError(null)
+                    rename.setError(null)
                     setEditing(true)
                   }}
                 >
@@ -103,14 +91,14 @@ export default function MyPage() {
                   onChange={setNickname}
                   maxLength={20}
                   hint="20자까지 넣을 수 있어요."
-                  error={nickError}
+                  error={rename.error}
                 />
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
                   <button className="btn btn-line btn-sm" onClick={() => setEditing(false)}>
                     취소
                   </button>
-                  <button className="btn btn-pink btn-sm" disabled={saving || !nickname.trim()} onClick={saveNickname}>
-                    {saving ? '저장 중…' : '저장'}
+                  <button className="btn btn-pink btn-sm" disabled={rename.busy || !nickname.trim()} onClick={saveNickname}>
+                    {rename.busy ? '저장 중…' : '저장'}
                   </button>
                 </div>
               </div>
@@ -163,13 +151,13 @@ export default function MyPage() {
           </button>
         )}
         {loggedIn && (
-          <button className="btn btn-ghost" style={{ fontSize: 16, color: 'var(--ink-2)' }} disabled={leaving} onClick={() => setOpen('withdraw')}>
-            {leaving ? '탈퇴하는 중…' : '회원 탈퇴'}
+          <button className="btn btn-ghost" style={{ fontSize: 16, color: 'var(--ink-2)' }} disabled={leaving.busy} onClick={() => setOpen('withdraw')}>
+            {leaving.busy ? '탈퇴하는 중…' : '회원 탈퇴'}
           </button>
         )}
-        {leaveError && (
+        {leaving.error && (
           <div className="form-err" role="alert">
-            {leaveError}
+            {leaving.error}
           </div>
         )}
       </div>

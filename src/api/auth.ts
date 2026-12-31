@@ -1,5 +1,4 @@
-import { ApiError, BASE_URL } from './client'
-import type { ApiErrorBody } from './types'
+import { BASE_URL, getJson, request } from './client'
 import type { LoginProvider } from '../lib/storage'
 
 export type Me = {
@@ -13,40 +12,12 @@ export type Me = {
 /** 이 주소로 브라우저를 보내면 서버가 각 회사 로그인 화면으로 넘겨 준다 */
 export const loginStartUrl = (provider: LoginProvider) => `${BASE_URL}/api/auth/${provider}/start`
 
-async function failed(res: Response, fallback: string): Promise<never> {
-  const body = (await res.json().catch(() => null)) as ApiErrorBody | null
-  // 형식 오류(400)는 서버가 "필드: 안내"로 보내므로 안내 문장만 보여 준다
-  const message = body?.message?.replace(/^\w+: /, '') ?? fallback
-  throw new ApiError(res.status, body?.code ?? 'UNKNOWN', message)
-}
-
-async function post<T>(path: string, body: unknown, fallback: string): Promise<T> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
-  }
-  if (!res.ok) return failed(res, fallback)
-  return (res.status === 204 ? undefined : await res.json()) as T
-}
+const post = <T>(path: string, body: unknown, fallback: string) => request<T>('POST', path, null, body, fallback)
 
 /** 서버에 키가 설정된 로그인만 */
-export async function fetchProviders(): Promise<LoginProvider[]> {
-  const res = await fetch(`${BASE_URL}/api/auth/providers`)
-  if (!res.ok) throw new ApiError(res.status, 'UNKNOWN', '로그인 방법을 불러오지 못했어요.')
-  return res.json() as Promise<LoginProvider[]>
-}
+export const fetchProviders = () => getJson<LoginProvider[]>('/api/auth/providers')
 
-export async function fetchMe(token: string): Promise<Me> {
-  const res = await fetch(`${BASE_URL}/api/me`, { headers: { Authorization: `Bearer ${token}` } })
-  if (!res.ok) return failed(res, '로그인 정보를 확인하지 못했어요.')
-  return res.json() as Promise<Me>
-}
+export const fetchMe = (token: string) => request<Me>('GET', '/api/me', token, undefined, '로그인 정보를 확인하지 못했어요.')
 
 // ── 아이디·비밀번호 (백엔드 docs/account-login.md) ──
 
@@ -56,9 +27,7 @@ export const HANGUL = /[ㄱ-ㅎㅏ-ㅣ가-힣]/
 export const HANGUL_ID_MSG = '한글이 들어갔어요. 영어 자판으로 바꿔 주세요.'
 
 export async function isLoginIdAvailable(loginId: string): Promise<boolean> {
-  const res = await fetch(`${BASE_URL}/api/auth/login-id/available?loginId=${encodeURIComponent(loginId)}`)
-  if (!res.ok) return failed(res, '아이디를 확인하지 못했어요.')
-  return ((await res.json()) as { available: boolean }).available
+  return (await getJson<{ available: boolean }>('/api/auth/login-id/available', { loginId })).available
 }
 
 export const signUp = (body: { loginId: string; password: string; email: string; nickname?: string }) =>
@@ -80,27 +49,8 @@ export const resetPassword = (body: { loginId: string; email: string; code: stri
   post<void>('/api/auth/password-reset', body, '비밀번호를 바꾸지 못했어요.')
 
 /** 탈퇴: 서버가 이름·아이디·이메일 등을 지움. 되돌릴 수 없음 */
-export async function withdraw(token: string): Promise<void> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}/api/me`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-  } catch {
-    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
-  }
-  if (!res.ok) return failed(res, '탈퇴하지 못했어요. 잠시 뒤 다시 해 주세요.')
-}
+export const withdraw = (token: string) =>
+  request<void>('DELETE', '/api/me', token, undefined, '탈퇴하지 못했어요. 잠시 뒤 다시 해 주세요.')
 
-export async function updateNickname(token: string, nickname: string): Promise<Me> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE_URL}/api/me/nickname`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ nickname }),
-    })
-  } catch {
-    throw new ApiError(0, 'NETWORK', '인터넷 연결을 확인해 주세요.')
-  }
-  if (!res.ok) return failed(res, '닉네임을 바꾸지 못했어요.')
-  return res.json() as Promise<Me>
-}
+export const updateNickname = (token: string, nickname: string) =>
+  request<Me>('PUT', '/api/me/nickname', token, { nickname }, '닉네임을 바꾸지 못했어요.')
